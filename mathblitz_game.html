@@ -1,0 +1,1125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Math Blitz — Game</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=Space+Mono:wght@400;700&display=swap');
+
+:root {
+  --bg: #09090f;
+  --surface: #111118;
+  --surface2: #18181f;
+  --border: #252530;
+  --accent: #f5c842;
+  --accent-glow: #f5c84244;
+  --blue: #4d9fff;
+  --green: #3ddc84;
+  --red: #ff5757;
+  --purple: #b07dff;
+  --text: #f0f0f8;
+  --muted: #606070;
+  --timer-full: #3ddc84;
+  --timer-warn: #f5c842;
+  --timer-danger: #ff5757;
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'Syne', sans-serif;
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+/* BG grid pattern */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background-image:
+    linear-gradient(var(--border) 1px, transparent 1px),
+    linear-gradient(90deg, var(--border) 1px, transparent 1px);
+  background-size: 40px 40px;
+  opacity: 0.3;
+  pointer-events: none;
+  z-index: 0;
+}
+
+/* Glow blobs */
+.blob {
+  position: fixed;
+  border-radius: 50%;
+  filter: blur(120px);
+  pointer-events: none;
+  z-index: 0;
+}
+.blob-1 { width: 500px; height: 500px; background: #f5c84210; top: -150px; left: -150px; }
+.blob-2 { width: 400px; height: 400px; background: #4d9fff08; bottom: -100px; right: -100px; }
+
+/* ============================================
+   TOP BAR
+   ============================================ */
+.topbar {
+  position: relative;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 28px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+}
+
+.logo {
+  font-size: 18px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--text);
+}
+.logo span { color: var(--accent); }
+
+.room-pill {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: 100px;
+  padding: 6px 14px;
+  font-family: 'Space Mono', monospace;
+  font-size: 12px;
+  color: var(--muted);
+}
+.room-pill strong { color: var(--accent); }
+
+.player-badge {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.avatar {
+  width: 32px; height: 32px;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 16px;
+  background: linear-gradient(135deg, #f5c842, #ff9800);
+}
+
+.player-name { font-size: 14px; font-weight: 600; }
+.player-level {
+  font-family: 'Space Mono', monospace;
+  font-size: 10px;
+  color: var(--muted);
+  background: var(--surface2);
+  padding: 2px 7px;
+  border-radius: 4px;
+}
+
+/* ============================================
+   MAIN LAYOUT
+   ============================================ */
+.main {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: 280px 1fr 280px;
+  gap: 0;
+  height: calc(100vh - 57px);
+}
+
+/* ============================================
+   LEFT PANEL — SCOREBOARD
+   ============================================ */
+.panel {
+  background: var(--surface);
+  border-right: 1px solid var(--border);
+  padding: 24px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.panel.right {
+  border-right: none;
+  border-left: 1px solid var(--border);
+}
+
+.panel-title {
+  font-family: 'Space Mono', monospace;
+  font-size: 10px;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin-bottom: 4px;
+}
+
+/* Scoreboard entries */
+.scoreboard { display: flex; flex-direction: column; gap: 6px; }
+
+.score-entry {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--surface2);
+  border: 1px solid transparent;
+  transition: all 0.3s;
+  position: relative;
+  overflow: hidden;
+}
+
+.score-entry.me {
+  border-color: var(--accent);
+  background: #f5c84208;
+}
+
+.score-entry.me::before {
+  content: '';
+  position: absolute;
+  left: 0; top: 0; bottom: 0;
+  width: 3px;
+  background: var(--accent);
+  border-radius: 2px 0 0 2px;
+}
+
+.rank-num {
+  font-family: 'Space Mono', monospace;
+  font-size: 11px;
+  color: var(--muted);
+  width: 18px;
+  flex-shrink: 0;
+}
+
+.rank-1 .rank-num { color: var(--accent); }
+.rank-2 .rank-num { color: #aaa; }
+.rank-3 .rank-num { color: #cd7f32; }
+
+.score-avatar {
+  width: 28px; height: 28px;
+  border-radius: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+  flex-shrink: 0;
+}
+
+.score-info { flex: 1; min-width: 0; }
+.score-name {
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.score-sub {
+  font-family: 'Space Mono', monospace;
+  font-size: 10px;
+  color: var(--muted);
+}
+
+.score-pts {
+  font-family: 'Space Mono', monospace;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--accent);
+  flex-shrink: 0;
+}
+
+/* Progress bars */
+.progress-wrap { margin-top: 4px; }
+.progress-label {
+  display: flex;
+  justify-content: space-between;
+  font-family: 'Space Mono', monospace;
+  font-size: 10px;
+  color: var(--muted);
+  margin-bottom: 5px;
+}
+.progress-bar {
+  height: 4px;
+  background: var(--surface2);
+  border-radius: 4px;
+  overflow: hidden;
+}
+.progress-fill {
+  height: 100%;
+  border-radius: 4px;
+  background: var(--accent);
+  transition: width 0.4s;
+}
+.progress-fill.blue { background: var(--blue); }
+.progress-fill.green { background: var(--green); }
+
+/* ============================================
+   CENTRE — GAME
+   ============================================ */
+.game-center {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 32px;
+  gap: 32px;
+  position: relative;
+}
+
+/* Timer ring */
+.timer-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.timer-ring-container {
+  position: relative;
+  width: 110px;
+  height: 110px;
+}
+
+.timer-svg { transform: rotate(-90deg); }
+
+.timer-track {
+  fill: none;
+  stroke: var(--surface2);
+  stroke-width: 6;
+}
+
+.timer-progress {
+  fill: none;
+  stroke: var(--green);
+  stroke-width: 6;
+  stroke-linecap: round;
+  stroke-dasharray: 283;
+  stroke-dashoffset: 60;
+  transition: stroke-dashoffset 1s linear, stroke 0.5s;
+}
+
+.timer-center {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+.timer-number {
+  font-family: 'Space Mono', monospace;
+  font-size: 28px;
+  font-weight: 700;
+  color: var(--text);
+  line-height: 1;
+}
+
+.timer-label {
+  font-family: 'Space Mono', monospace;
+  font-size: 9px;
+  color: var(--muted);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  margin-top: 2px;
+}
+
+/* Question counter */
+.q-count {
+  font-family: 'Space Mono', monospace;
+  font-size: 11px;
+  color: var(--muted);
+}
+.q-count strong { color: var(--text); }
+
+/* Streak */
+.streak-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 100px;
+  padding: 6px 16px;
+}
+
+.streak-icon { font-size: 18px; }
+
+.streak-text {
+  font-family: 'Space Mono', monospace;
+  font-size: 12px;
+  color: var(--muted);
+}
+.streak-text strong { color: var(--accent); font-size: 16px; }
+
+.multiplier-pill {
+  background: #f5c84220;
+  border: 1px solid var(--accent-glow);
+  border-radius: 100px;
+  padding: 2px 10px;
+  font-family: 'Space Mono', monospace;
+  font-size: 11px;
+  color: var(--accent);
+}
+
+/* Question card */
+.question-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  padding: 48px 64px;
+  text-align: center;
+  width: 100%;
+  max-width: 480px;
+  position: relative;
+  box-shadow: 0 20px 60px #00000060;
+}
+
+.question-card::before {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  border-radius: 21px;
+  background: linear-gradient(135deg, #f5c84222, transparent, #4d9fff11);
+  pointer-events: none;
+}
+
+.q-operation-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: 100px;
+  padding: 4px 12px;
+  font-family: 'Space Mono', monospace;
+  font-size: 10px;
+  color: var(--muted);
+  margin-bottom: 28px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.q-dot {
+  width: 6px; height: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+.question-text {
+  font-size: 64px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1;
+  color: var(--text);
+  margin-bottom: 8px;
+  font-family: 'Syne', sans-serif;
+}
+
+.question-text .op { color: var(--accent); }
+.question-text .eq { color: var(--muted); }
+
+.q-hint {
+  font-family: 'Space Mono', monospace;
+  font-size: 11px;
+  color: var(--muted);
+  margin-bottom: 28px;
+}
+
+/* Answer input */
+.answer-area {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+
+.answer-input {
+  flex: 1;
+  background: var(--surface2);
+  border: 2px solid var(--border);
+  border-radius: 12px;
+  padding: 14px 20px;
+  font-family: 'Space Mono', monospace;
+  font-size: 28px;
+  font-weight: 700;
+  color: var(--text);
+  text-align: center;
+  outline: none;
+  transition: border-color 0.15s, box-shadow 0.15s;
+  width: 160px;
+}
+
+.answer-input:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-glow);
+}
+
+.answer-input::placeholder {
+  color: var(--muted);
+  font-size: 20px;
+}
+
+.submit-btn {
+  background: var(--accent);
+  color: #0a0a00;
+  border: none;
+  border-radius: 12px;
+  padding: 14px 24px;
+  font-family: 'Syne', sans-serif;
+  font-size: 15px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: transform 0.1s, box-shadow 0.15s;
+  box-shadow: 0 4px 20px var(--accent-glow);
+  white-space: nowrap;
+}
+
+.submit-btn:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 28px #f5c84266;
+}
+
+.submit-btn:active { transform: translateY(0); }
+
+/* Feedback flash */
+.feedback {
+  font-family: 'Space Mono', monospace;
+  font-size: 13px;
+  height: 20px;
+  color: var(--green);
+  transition: opacity 0.3s;
+}
+
+.feedback.wrong { color: var(--red); }
+
+/* ============================================
+   RIGHT PANEL — STATS
+   ============================================ */
+.stat-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.stat-card {
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 14px;
+  text-align: center;
+}
+
+.stat-val {
+  font-family: 'Space Mono', monospace;
+  font-size: 22px;
+  font-weight: 700;
+  color: var(--text);
+  line-height: 1;
+  margin-bottom: 4px;
+}
+
+.stat-val.accent { color: var(--accent); }
+.stat-val.green { color: var(--green); }
+.stat-val.blue { color: var(--blue); }
+.stat-val.purple { color: var(--purple); }
+
+.stat-label {
+  font-family: 'Space Mono', monospace;
+  font-size: 9px;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+/* Operation breakdown */
+.op-breakdown { display: flex; flex-direction: column; gap: 8px; }
+.op-row { display: flex; align-items: center; gap: 10px; }
+.op-icon {
+  width: 28px; height: 28px;
+  border-radius: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+  font-weight: 800;
+  font-family: 'Space Mono', monospace;
+  flex-shrink: 0;
+}
+.op-bar-wrap { flex: 1; }
+.op-name { font-size: 11px; color: var(--muted); margin-bottom: 4px; font-family: 'Space Mono', monospace; }
+.op-bar { height: 5px; background: var(--border); border-radius: 3px; overflow: hidden; }
+.op-fill { height: 100%; border-radius: 3px; transition: width 0.5s; }
+.op-count { font-family: 'Space Mono', monospace; font-size: 11px; color: var(--muted); width: 20px; text-align: right; }
+
+/* Recent answers feed */
+.feed { display: flex; flex-direction: column; gap: 5px; }
+.feed-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 10px;
+  border-radius: 6px;
+  background: var(--surface2);
+  font-family: 'Space Mono', monospace;
+  font-size: 11px;
+  border-left: 3px solid transparent;
+}
+.feed-item.correct { border-left-color: var(--green); }
+.feed-item.wrong { border-left-color: var(--red); }
+.feed-q { color: var(--muted); }
+.feed-a { font-weight: 700; }
+.feed-item.correct .feed-a { color: var(--green); }
+.feed-item.wrong .feed-a { color: var(--red); }
+.feed-pts { font-size: 10px; }
+.feed-item.correct .feed-pts { color: var(--accent); }
+.feed-item.wrong .feed-pts { color: var(--muted); }
+
+/* ============================================
+   LOBBY OVERLAY (shown on page load to demo)
+   ============================================ */
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  background: #09090fdd;
+  backdrop-filter: blur(8px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.lobby-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  padding: 40px;
+  width: 440px;
+  max-width: 90vw;
+  position: relative;
+}
+
+.lobby-title {
+  font-size: 28px;
+  font-weight: 800;
+  margin-bottom: 6px;
+  letter-spacing: -0.02em;
+}
+.lobby-title span { color: var(--accent); }
+
+.lobby-sub {
+  color: var(--muted);
+  font-size: 13px;
+  margin-bottom: 28px;
+}
+
+.lobby-section { margin-bottom: 20px; }
+.lobby-label {
+  font-family: 'Space Mono', monospace;
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin-bottom: 8px;
+}
+
+.chip-group { display: flex; gap: 8px; flex-wrap: wrap; }
+.chip {
+  padding: 7px 16px;
+  border-radius: 100px;
+  border: 1px solid var(--border);
+  background: var(--surface2);
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s;
+  font-family: 'Syne', sans-serif;
+}
+.chip:hover { border-color: var(--accent); color: var(--text); }
+.chip.active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #0a0a00;
+}
+
+.lobby-players {
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 20px;
+}
+
+.lobby-player {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+}
+
+.ready-dot {
+  width: 8px; height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+.ready-dot.ready { background: var(--green); box-shadow: 0 0 6px var(--green); }
+.ready-dot.waiting { background: var(--muted); }
+
+.start-btn {
+  width: 100%;
+  padding: 16px;
+  background: var(--accent);
+  color: #0a0a00;
+  border: none;
+  border-radius: 12px;
+  font-family: 'Syne', sans-serif;
+  font-size: 16px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: all 0.15s;
+  box-shadow: 0 4px 24px var(--accent-glow);
+  letter-spacing: 0.02em;
+}
+
+.start-btn:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 32px #f5c84260;
+}
+
+/* Animations */
+@keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.6; } }
+@keyframes pop { 0% { transform: scale(1); } 50% { transform: scale(1.08); } 100% { transform: scale(1); } }
+
+.anim-in { animation: fadeIn 0.3s ease both; }
+.pulse { animation: pulse 1.5s ease-in-out infinite; }
+
+/* Responsive hint */
+@media (max-width: 900px) {
+  .main { grid-template-columns: 1fr; }
+  .panel { display: none; }
+}
+</style>
+</head>
+<body>
+
+<div class="blob blob-1"></div>
+<div class="blob blob-2"></div>
+
+<!-- LOBBY OVERLAY -->
+<div class="overlay" id="overlay">
+  <div class="lobby-card anim-in">
+    <div class="lobby-title">Math <span>Blitz</span> ⚡</div>
+    <div class="lobby-sub">Room: <strong style="color:var(--accent);font-family:'Space Mono',monospace">BLITZ-7X3K</strong> · 4 players joined</div>
+
+    <div class="lobby-section">
+      <div class="lobby-label">Operation</div>
+      <div class="chip-group">
+        <div class="chip">＋ Add</div>
+        <div class="chip">－ Sub</div>
+        <div class="chip active">× Mul</div>
+        <div class="chip">÷ Div</div>
+        <div class="chip">🔀 Mixed</div>
+      </div>
+    </div>
+
+    <div class="lobby-section">
+      <div class="lobby-label">Difficulty</div>
+      <div class="chip-group">
+        <div class="chip">Easy</div>
+        <div class="chip active">Medium</div>
+        <div class="chip">Hard</div>
+        <div class="chip">Extreme</div>
+      </div>
+    </div>
+
+    <div class="lobby-label">Players</div>
+    <div class="lobby-players">
+      <div class="lobby-player"><div class="ready-dot ready"></div><span>🦊</span><strong>MathKing99</strong><span style="color:var(--muted);font-size:12px;margin-left:auto;font-family:'Space Mono',monospace">HOST</span></div>
+      <div class="lobby-player"><div class="ready-dot ready"></div><span>🐼</span><strong>QuickCalc</strong></div>
+      <div class="lobby-player"><div class="ready-dot ready"></div><span>🦋</span><strong>NumberNinja</strong></div>
+      <div class="lobby-player"><div class="ready-dot waiting"></div><span>🐉</span><strong style="color:var(--accent)">You</strong><span style="color:var(--muted);font-size:11px;margin-left:auto;font-family:'Space Mono',monospace" class="pulse">waiting...</span></div>
+    </div>
+
+    <button class="start-btn" onclick="startGame()">⚡ I'm Ready!</button>
+  </div>
+</div>
+
+<!-- TOP BAR -->
+<div class="topbar">
+  <div class="logo">Math<span>Blitz</span></div>
+  <div class="room-pill">Room: <strong>BLITZ-7X3K</strong> · 4 players</div>
+  <div class="player-badge">
+    <div class="avatar">🐉</div>
+    <div>
+      <div class="player-name">You</div>
+      <div class="player-level">LVL 12</div>
+    </div>
+  </div>
+</div>
+
+<!-- MAIN LAYOUT -->
+<div class="main">
+
+  <!-- LEFT — LIVE SCOREBOARD -->
+  <div class="panel">
+    <div>
+      <div class="panel-title">Live Scoreboard</div>
+    </div>
+
+    <div class="scoreboard" id="scoreboard">
+      <div class="score-entry rank-1">
+        <div class="rank-num">1</div>
+        <div class="score-avatar" style="background:linear-gradient(135deg,#ff9800,#e65c00)">🦊</div>
+        <div class="score-info">
+          <div class="score-name">MathKing99</div>
+          <div class="score-sub">32 correct · 🔥 8 streak</div>
+        </div>
+        <div class="score-pts">320</div>
+      </div>
+      <div class="score-entry rank-2">
+        <div class="rank-num">2</div>
+        <div class="score-avatar" style="background:linear-gradient(135deg,#4facfe,#00f2fe)">🐼</div>
+        <div class="score-info">
+          <div class="score-name">QuickCalc</div>
+          <div class="score-sub">28 correct · 🔥 3 streak</div>
+        </div>
+        <div class="score-pts">260</div>
+      </div>
+      <div class="score-entry rank-3">
+        <div class="rank-num">3</div>
+        <div class="score-avatar" style="background:linear-gradient(135deg,#a18cd1,#fbc2eb)">🦋</div>
+        <div class="score-info">
+          <div class="score-name">NumberNinja</div>
+          <div class="score-sub">24 correct · streak 0</div>
+        </div>
+        <div class="score-pts">200</div>
+      </div>
+      <div class="score-entry me">
+        <div class="rank-num" style="color:var(--accent)">4</div>
+        <div class="score-avatar" style="background:linear-gradient(135deg,#f5c842,#ff9800)">🐉</div>
+        <div class="score-info">
+          <div class="score-name" style="color:var(--accent)">You</div>
+          <div class="score-sub" id="my-sub">18 correct · 🔥 5 streak</div>
+        </div>
+        <div class="score-pts" id="my-score">180</div>
+      </div>
+    </div>
+
+    <div>
+      <div class="panel-title" style="margin-bottom:12px">XP Progress</div>
+      <div class="progress-wrap">
+        <div class="progress-label"><span>Level 12</span><span>2,340 / 3,000 XP</span></div>
+        <div class="progress-bar"><div class="progress-fill blue" style="width:78%"></div></div>
+      </div>
+    </div>
+
+    <div>
+      <div class="panel-title" style="margin-bottom:12px">Accuracy This Game</div>
+      <div class="progress-wrap">
+        <div class="progress-label"><span>Correct</span><span>18 / 20</span></div>
+        <div class="progress-bar"><div class="progress-fill green" id="acc-bar" style="width:90%"></div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- CENTRE — GAME -->
+  <div class="game-center">
+
+    <!-- Timer -->
+    <div class="timer-wrap">
+      <div class="timer-ring-container">
+        <svg class="timer-svg" width="110" height="110" viewBox="0 0 110 110">
+          <circle class="timer-track" cx="55" cy="55" r="45"/>
+          <circle class="timer-progress" id="timer-ring" cx="55" cy="55" r="45"/>
+        </svg>
+        <div class="timer-center">
+          <div class="timer-number" id="timer-num">42</div>
+          <div class="timer-label">secs</div>
+        </div>
+      </div>
+      <div class="q-count">Question <strong id="q-num">19</strong> of ∞</div>
+    </div>
+
+    <!-- Streak -->
+    <div class="streak-bar">
+      <div class="streak-icon">🔥</div>
+      <div class="streak-text">Streak: <strong id="streak">5</strong></div>
+      <div class="multiplier-pill" id="mult-pill">×1.5</div>
+    </div>
+
+    <!-- Question -->
+    <div class="question-card" id="q-card">
+      <div class="q-operation-tag">
+        <div class="q-dot"></div>
+        <span id="op-label">MULTIPLICATION</span>
+      </div>
+      <div class="question-text" id="q-text">
+        8 <span class="op">×</span> 7 <span class="eq">=</span> ?
+      </div>
+      <div class="q-hint">Type your answer and press Enter</div>
+      <div class="answer-area">
+        <input
+          type="number"
+          class="answer-input"
+          id="answer-input"
+          placeholder="?"
+          autocomplete="off"
+          autofocus
+        />
+        <button class="submit-btn" onclick="submitAnswer()">Submit ↵</button>
+      </div>
+      <div class="feedback" id="feedback">&nbsp;</div>
+    </div>
+
+  </div>
+
+  <!-- RIGHT PANEL — STATS -->
+  <div class="panel right">
+    <div>
+      <div class="panel-title">My Stats</div>
+    </div>
+
+    <div class="stat-grid">
+      <div class="stat-card">
+        <div class="stat-val accent" id="stat-score">180</div>
+        <div class="stat-label">Score</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-val green" id="stat-correct">18</div>
+        <div class="stat-label">Correct</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-val blue">90%</div>
+        <div class="stat-label">Accuracy</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-val purple" id="stat-best">8</div>
+        <div class="stat-label">Best Streak</div>
+      </div>
+    </div>
+
+    <div>
+      <div class="panel-title" style="margin-bottom:12px">Operations Mix</div>
+      <div class="op-breakdown">
+        <div class="op-row">
+          <div class="op-icon" style="background:#1a2e1a;color:#3ddc84">×</div>
+          <div class="op-bar-wrap">
+            <div class="op-name">Multiply</div>
+            <div class="op-bar"><div class="op-fill" style="width:90%;background:#3ddc84"></div></div>
+          </div>
+          <div class="op-count">18</div>
+        </div>
+      </div>
+    </div>
+
+    <div>
+      <div class="panel-title" style="margin-bottom:10px">Recent Answers</div>
+      <div class="feed" id="feed">
+        <div class="feed-item correct"><span class="feed-q">8 × 7</span><span class="feed-a">56 ✓</span><span class="feed-pts">+15</span></div>
+        <div class="feed-item correct"><span class="feed-q">9 × 6</span><span class="feed-a">54 ✓</span><span class="feed-pts">+15</span></div>
+        <div class="feed-item correct"><span class="feed-q">7 × 8</span><span class="feed-a">56 ✓</span><span class="feed-pts">+15</span></div>
+        <div class="feed-item wrong"><span class="feed-q">12 × 9</span><span class="feed-a">107 ✗</span><span class="feed-pts">+0</span></div>
+        <div class="feed-item correct"><span class="feed-q">6 × 7</span><span class="feed-a">42 ✓</span><span class="feed-pts">+10</span></div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+// ============================================
+// GAME STATE
+// ============================================
+let timerVal = 42;
+let streak = 5;
+let score = 180;
+let correct = 18;
+let totalQ = 20;
+let bestStreak = 8;
+let questionNum = 19;
+let timerInterval = null;
+
+// Current question
+let questions = [
+  { q: '8 <span class="op">×</span> 7', ans: 56, op: 'MULTIPLICATION' },
+  { q: '9 <span class="op">×</span> 4', ans: 36, op: 'MULTIPLICATION' },
+  { q: '7 <span class="op">×</span> 6', ans: 42, op: 'MULTIPLICATION' },
+  { q: '11 <span class="op">×</span> 8', ans: 88, op: 'MULTIPLICATION' },
+  { q: '5 <span class="op">×</span> 9', ans: 45, op: 'MULTIPLICATION' },
+  { q: '12 <span class="op">×</span> 7', ans: 84, op: 'MULTIPLICATION' },
+  { q: '8 <span class="op">×</span> 6', ans: 48, op: 'MULTIPLICATION' },
+  { q: '13 <span class="op">×</span> 4', ans: 52, op: 'MULTIPLICATION' },
+];
+let qIdx = 0;
+
+function currentQ() { return questions[qIdx % questions.length]; }
+
+// ============================================
+// LOBBY → START GAME
+// ============================================
+function startGame() {
+  document.getElementById('overlay').style.display = 'none';
+  document.getElementById('answer-input').focus();
+  startTimer();
+}
+
+// ============================================
+// TIMER
+// ============================================
+function startTimer() {
+  timerInterval = setInterval(() => {
+    timerVal--;
+    updateTimer();
+    if (timerVal <= 0) {
+      clearInterval(timerInterval);
+      endGame();
+    }
+  }, 1000);
+}
+
+function updateTimer() {
+  const el = document.getElementById('timer-num');
+  const ring = document.getElementById('timer-ring');
+  el.textContent = timerVal;
+
+  // Update ring
+  const circumference = 283;
+  const pct = timerVal / 60;
+  ring.style.strokeDashoffset = circumference * (1 - pct);
+
+  // Color
+  if (timerVal > 20) ring.style.stroke = 'var(--timer-full)';
+  else if (timerVal > 10) ring.style.stroke = 'var(--timer-warn)';
+  else ring.style.stroke = 'var(--timer-danger)';
+}
+
+// ============================================
+// ANSWER SUBMISSION
+// ============================================
+function submitAnswer() {
+  const input = document.getElementById('answer-input');
+  const val = parseInt(input.value, 10);
+  if (isNaN(val)) return;
+
+  const q = currentQ();
+  totalQ++;
+
+  if (val === q.ans) {
+    streak++;
+    correct++;
+    const multiplier = streak >= 20 ? 3.0 : streak >= 10 ? 2.0 : streak >= 5 ? 1.5 : 1.0;
+    const pts = Math.round(10 * multiplier);
+    score += pts;
+    if (streak > bestStreak) bestStreak = streak;
+    showFeedback(true, `+${pts} pts`);
+    addFeedItem(q.q.replace(/<[^>]+>/g,'').trim(), val, true, pts);
+  } else {
+    streak = 0;
+    showFeedback(false, `Wrong! Answer was ${q.ans}`);
+    addFeedItem(q.q.replace(/<[^>]+>/g,'').trim(), val, false, 0);
+  }
+
+  input.value = '';
+  qIdx++;
+  questionNum++;
+
+  updateUI();
+  loadNextQuestion();
+}
+
+function showFeedback(correct, msg) {
+  const fb = document.getElementById('feedback');
+  fb.textContent = msg;
+  fb.className = 'feedback ' + (correct ? '' : 'wrong');
+  setTimeout(() => { fb.innerHTML = '&nbsp;'; fb.className = 'feedback'; }, 1200);
+}
+
+function loadNextQuestion() {
+  const q = currentQ();
+  const card = document.getElementById('q-card');
+  const qt = document.getElementById('q-text');
+  const op = document.getElementById('op-label');
+
+  card.style.opacity = '0';
+  card.style.transform = 'translateY(6px)';
+  setTimeout(() => {
+    qt.innerHTML = q.q + ' <span class="eq">=</span> ?';
+    op.textContent = q.op;
+    document.getElementById('q-num').textContent = questionNum;
+    card.style.transition = 'opacity 0.2s, transform 0.2s';
+    card.style.opacity = '1';
+    card.style.transform = 'translateY(0)';
+    document.getElementById('answer-input').focus();
+  }, 150);
+}
+
+function updateUI() {
+  // Score
+  document.getElementById('my-score').textContent = score;
+  document.getElementById('stat-score').textContent = score;
+  document.getElementById('stat-correct').textContent = correct;
+  document.getElementById('stat-best').textContent = bestStreak;
+  document.getElementById('streak').textContent = streak;
+
+  // Multiplier pill
+  const mult = streak >= 20 ? '×3.0' : streak >= 10 ? '×2.0' : streak >= 5 ? '×1.5' : '×1.0';
+  document.getElementById('mult-pill').textContent = mult;
+
+  // Accuracy bar
+  const acc = totalQ > 0 ? Math.round((correct / totalQ) * 100) : 0;
+  document.getElementById('acc-bar').style.width = acc + '%';
+
+  // My scoreboard entry
+  document.getElementById('my-sub').textContent = `${correct} correct · ${streak > 0 ? '🔥 ' + streak + ' streak' : 'streak 0'}`;
+}
+
+function addFeedItem(qText, answer, isCorrect, pts) {
+  const feed = document.getElementById('feed');
+  const item = document.createElement('div');
+  item.className = 'feed-item ' + (isCorrect ? 'correct' : 'wrong');
+  item.innerHTML = `<span class="feed-q">${qText.replace('×','×')}</span><span class="feed-a">${answer} ${isCorrect?'✓':'✗'}</span><span class="feed-pts">+${pts}</span>`;
+  feed.insertBefore(item, feed.firstChild);
+  if (feed.children.length > 5) feed.removeChild(feed.lastChild);
+}
+
+// ============================================
+// ENTER KEY
+// ============================================
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && document.getElementById('overlay').style.display === 'none') {
+    submitAnswer();
+  }
+});
+
+// ============================================
+// GAME OVER
+// ============================================
+function endGame() {
+  document.querySelector('.question-card').innerHTML = `
+    <div style="text-align:center;padding:20px 0">
+      <div style="font-size:48px;margin-bottom:16px">🏁</div>
+      <div style="font-size:32px;font-weight:800;margin-bottom:8px">Time's Up!</div>
+      <div style="color:var(--muted);font-size:15px;margin-bottom:24px">Final Score</div>
+      <div style="font-size:72px;font-weight:800;color:var(--accent);line-height:1;margin-bottom:8px">${score}</div>
+      <div style="color:var(--muted);font-family:'Space Mono',monospace;font-size:13px">${correct} correct · Best streak ${bestStreak}</div>
+      <button class="submit-btn" style="margin-top:28px;padding:14px 32px" onclick="location.reload()">⚡ Play Again</button>
+    </div>
+  `;
+}
+
+// Init timer ring to current state
+updateTimer();
+</script>
+</body>
+</html>

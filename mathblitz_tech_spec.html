@@ -1,0 +1,1180 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Math Blitz — Technical Specification</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=DM+Mono:wght@400;500&family=DM+Sans:wght@300;400;500;600&display=swap');
+
+  :root {
+    --bg: #0e0f13;
+    --surface: #16181f;
+    --surface2: #1e2029;
+    --border: #2a2d3a;
+    --accent: #f0c040;
+    --accent2: #5b8fff;
+    --accent3: #ff6b6b;
+    --accent4: #4ecca3;
+    --text: #e8eaf0;
+    --muted: #7a7f99;
+    --code-bg: #12141a;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'DM Sans', sans-serif;
+    font-size: 15px;
+    line-height: 1.75;
+  }
+
+  .cover {
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding: 80px 60px 60px;
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 40px;
+  }
+
+  .cover-left { max-width: 700px; }
+
+  .cover-tag {
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin-bottom: 16px;
+  }
+
+  .cover h1 {
+    font-family: 'DM Serif Display', serif;
+    font-size: 56px;
+    line-height: 1.1;
+    color: var(--text);
+    margin-bottom: 16px;
+  }
+
+  .cover h1 span { color: var(--accent); }
+
+  .cover-sub {
+    font-size: 17px;
+    color: var(--muted);
+    max-width: 540px;
+  }
+
+  .cover-meta {
+    text-align: right;
+    font-family: 'DM Mono', monospace;
+    font-size: 12px;
+    color: var(--muted);
+    line-height: 2;
+    flex-shrink: 0;
+  }
+
+  .cover-meta strong { color: var(--accent4); }
+
+  /* Layout */
+  .layout { display: flex; min-height: 100vh; }
+
+  .sidebar {
+    width: 260px;
+    flex-shrink: 0;
+    background: var(--surface);
+    border-right: 1px solid var(--border);
+    padding: 40px 0;
+    position: sticky;
+    top: 0;
+    height: 100vh;
+    overflow-y: auto;
+  }
+
+  .sidebar-title {
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--muted);
+    padding: 0 28px;
+    margin-bottom: 16px;
+  }
+
+  .sidebar a {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 9px 28px;
+    text-decoration: none;
+    color: var(--muted);
+    font-size: 13px;
+    border-left: 3px solid transparent;
+    transition: all 0.15s;
+  }
+
+  .sidebar a:hover {
+    color: var(--text);
+    background: var(--surface2);
+    border-left-color: var(--accent);
+  }
+
+  .sidebar a .num {
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    color: var(--border);
+    min-width: 18px;
+  }
+
+  .sidebar .section-group { margin-bottom: 8px; }
+
+  .content { flex: 1; max-width: 900px; padding: 60px 60px 100px; }
+
+  /* Sections */
+  section { margin-bottom: 72px; scroll-margin-top: 30px; }
+
+  .section-label {
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin-bottom: 8px;
+  }
+
+  h2 {
+    font-family: 'DM Serif Display', serif;
+    font-size: 32px;
+    color: var(--text);
+    margin-bottom: 24px;
+    padding-bottom: 16px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  h3 {
+    font-size: 14px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--accent4);
+    margin: 32px 0 12px;
+  }
+
+  h4 {
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--text);
+    margin: 20px 0 8px;
+  }
+
+  p { color: #b0b5cc; margin-bottom: 14px; }
+
+  /* Cards */
+  .cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+    gap: 16px;
+    margin: 20px 0;
+  }
+
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 20px;
+  }
+
+  .card-icon { font-size: 24px; margin-bottom: 10px; }
+  .card-title { font-size: 14px; font-weight: 600; color: var(--text); margin-bottom: 6px; }
+  .card-desc { font-size: 13px; color: var(--muted); line-height: 1.6; }
+  .card-tag {
+    display: inline-block;
+    margin-top: 10px;
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    padding: 3px 8px;
+    border-radius: 4px;
+    background: var(--surface2);
+    color: var(--accent);
+    border: 1px solid var(--border);
+  }
+
+  /* Table */
+  .spec-table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 20px 0;
+    font-size: 13.5px;
+  }
+
+  .spec-table th {
+    text-align: left;
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--muted);
+    padding: 10px 16px;
+    background: var(--surface2);
+    border-bottom: 1px solid var(--border);
+  }
+
+  .spec-table td {
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--border);
+    color: #b0b5cc;
+    vertical-align: top;
+  }
+
+  .spec-table tr:last-child td { border-bottom: none; }
+  .spec-table tr:hover td { background: var(--surface); }
+
+  .spec-table td strong { color: var(--text); }
+  .spec-table td code {
+    font-family: 'DM Mono', monospace;
+    font-size: 12px;
+    background: var(--code-bg);
+    padding: 2px 6px;
+    border-radius: 4px;
+    color: var(--accent2);
+  }
+
+  /* Code blocks */
+  pre {
+    background: var(--code-bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 20px 24px;
+    overflow-x: auto;
+    margin: 16px 0;
+    position: relative;
+  }
+
+  pre::before {
+    content: attr(data-lang);
+    position: absolute;
+    top: 10px;
+    right: 16px;
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    color: var(--muted);
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+  }
+
+  code {
+    font-family: 'DM Mono', monospace;
+    font-size: 13px;
+    color: var(--accent4);
+    line-height: 1.8;
+  }
+
+  pre code { color: #c9d1d9; }
+  .kw { color: #ff7b72; }
+  .str { color: #a5d6ff; }
+  .cmt { color: #6e7681; font-style: italic; }
+  .fn { color: var(--accent4); }
+  .cls { color: #ffa657; }
+  .num { color: var(--accent); }
+
+  /* Architecture diagram */
+  .arch-diagram {
+    background: var(--code-bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 32px;
+    font-family: 'DM Mono', monospace;
+    font-size: 13px;
+    line-height: 2;
+    color: #8b949e;
+    overflow-x: auto;
+  }
+
+  .arch-box {
+    display: inline-block;
+    padding: 4px 16px;
+    border-radius: 4px;
+    font-size: 12px;
+    font-weight: 500;
+  }
+
+  .box-react { background: #20232a; color: #61dafb; border: 1px solid #61dafb44; }
+  .box-api { background: #1a1f2e; color: var(--accent2); border: 1px solid #5b8fff44; }
+  .box-ws { background: #1f1a2e; color: #c084fc; border: 1px solid #c084fc44; }
+  .box-db { background: #1a2520; color: var(--accent4); border: 1px solid #4ecca344; }
+  .box-cache { background: #2a1a1a; color: var(--accent3); border: 1px solid #ff6b6b44; }
+
+  /* Endpoint blocks */
+  .endpoint {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 14px 16px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    margin-bottom: 8px;
+  }
+
+  .method {
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    font-weight: 500;
+    padding: 3px 8px;
+    border-radius: 4px;
+    flex-shrink: 0;
+    margin-top: 1px;
+  }
+
+  .GET { background: #1a2e1a; color: #4ecca3; }
+  .POST { background: #1a1f2e; color: var(--accent2); }
+  .WS { background: #1f1a2e; color: #c084fc; }
+
+  .ep-path {
+    font-family: 'DM Mono', monospace;
+    font-size: 13px;
+    color: var(--text);
+    margin-bottom: 3px;
+  }
+
+  .ep-desc { font-size: 13px; color: var(--muted); }
+
+  /* Callout */
+  .callout {
+    display: flex;
+    gap: 14px;
+    padding: 16px 20px;
+    border-radius: 8px;
+    margin: 20px 0;
+    border: 1px solid;
+  }
+
+  .callout-info { background: #131b2e; border-color: #5b8fff44; }
+  .callout-warn { background: #2a1f10; border-color: #f0c04044; }
+  .callout-tip  { background: #102520; border-color: #4ecca344; }
+
+  .callout-icon { font-size: 18px; flex-shrink: 0; }
+  .callout-body { font-size: 13.5px; color: #b0b5cc; }
+  .callout-body strong { color: var(--text); }
+
+  /* DB schema */
+  .schema-block {
+    background: var(--code-bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 20px 24px;
+    margin: 12px 0;
+  }
+
+  .schema-name {
+    font-family: 'DM Mono', monospace;
+    font-size: 12px;
+    color: var(--accent);
+    margin-bottom: 12px;
+    letter-spacing: 0.05em;
+  }
+
+  .schema-field {
+    display: flex;
+    gap: 16px;
+    font-family: 'DM Mono', monospace;
+    font-size: 12.5px;
+    padding: 5px 0;
+    border-bottom: 1px solid #1e2029;
+    color: #c9d1d9;
+  }
+
+  .schema-field:last-child { border-bottom: none; }
+  .sf-name { color: var(--accent2); min-width: 180px; }
+  .sf-type { color: var(--accent3); min-width: 120px; }
+  .sf-note { color: var(--muted); font-size: 11px; }
+
+  /* File tree */
+  .filetree {
+    background: var(--code-bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 20px 24px;
+    font-family: 'DM Mono', monospace;
+    font-size: 13px;
+    line-height: 2;
+  }
+
+  .ft-dir { color: var(--accent2); }
+  .ft-file { color: #c9d1d9; }
+  .ft-comment { color: var(--muted); font-size: 11px; }
+
+  /* Badge row */
+  .badge-row { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
+  .badge {
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    padding: 4px 12px;
+    border-radius: 20px;
+    background: var(--surface2);
+    color: var(--muted);
+    border: 1px solid var(--border);
+  }
+
+  .badge.hi { background: #1a2e1a; color: var(--accent4); border-color: #4ecca344; }
+  .badge.med { background: #1a1f2e; color: var(--accent2); border-color: #5b8fff44; }
+  .badge.warn { background: #2a1f10; color: var(--accent); border-color: #f0c04044; }
+
+  /* Divider */
+  hr { border: none; border-top: 1px solid var(--border); margin: 40px 0; }
+
+  /* Phase timeline */
+  .phases { margin: 20px 0; }
+  .phase {
+    display: flex;
+    gap: 20px;
+    padding: 20px 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .phase:last-child { border-bottom: none; }
+  .phase-num {
+    font-family: 'DM Serif Display', serif;
+    font-size: 32px;
+    color: var(--border);
+    flex-shrink: 0;
+    width: 40px;
+    line-height: 1;
+    margin-top: 4px;
+  }
+  .phase-content h4 { margin-top: 0; }
+  .phase-content p { margin-bottom: 6px; }
+  .phase-tag {
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    color: var(--accent);
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    margin-bottom: 6px;
+  }
+</style>
+</head>
+<body>
+
+<!-- COVER -->
+<div class="cover">
+  <div class="cover-left">
+    <div class="cover-tag">Technical Specification · v1.0</div>
+    <h1>Math <span>Blitz</span></h1>
+    <p class="cover-sub">A real-time multiplayer mathematics game. Full-stack specification covering system architecture, database schema, API design, WebSocket protocol, frontend structure, and development roadmap.</p>
+  </div>
+  <div class="cover-meta">
+    <div><strong>Stack</strong></div>
+    <div>React 18 + Vite</div>
+    <div>FastAPI (Python)</div>
+    <div>PostgreSQL 15</div>
+    <div>WebSockets</div>
+    <br/>
+    <div><strong>Version</strong> 1.0.0</div>
+    <div><strong>Date</strong> 2026</div>
+  </div>
+</div>
+
+<div class="layout">
+<!-- SIDEBAR NAV -->
+<nav class="sidebar">
+  <div class="sidebar-title">Contents</div>
+  <div class="section-group">
+    <a href="#overview"><span class="num">01</span> Overview</a>
+    <a href="#architecture"><span class="num">02</span> Architecture</a>
+    <a href="#project-structure"><span class="num">03</span> Project Structure</a>
+    <a href="#database"><span class="num">04</span> Database Schema</a>
+    <a href="#api"><span class="num">05</span> REST API</a>
+    <a href="#websocket"><span class="num">06</span> WebSocket Protocol</a>
+    <a href="#frontend"><span class="num">07</span> Frontend Design</a>
+    <a href="#game-logic"><span class="num">08</span> Game Logic</a>
+    <a href="#security"><span class="num">09</span> Security</a>
+    <a href="#roadmap"><span class="num">10</span> Development Roadmap</a>
+  </div>
+</nav>
+
+<div class="content">
+
+<!-- 01 OVERVIEW -->
+<section id="overview">
+  <div class="section-label">Section 01</div>
+  <h2>Overview & Goals</h2>
+  <p>Math Blitz is a browser-based, real-time multiplayer mathematics game. Players race to answer as many arithmetic questions as possible within a 60-second window. Live leaderboards, streaks, and session rankings are displayed in real time across all connected clients.</p>
+
+  <h3>Core Features</h3>
+  <div class="cards">
+    <div class="card">
+      <div class="card-icon">⚡</div>
+      <div class="card-title">60-Second Blitz Mode</div>
+      <div class="card-desc">Timed rounds with instant question transitions and live score updates.</div>
+      <div class="card-tag">core</div>
+    </div>
+    <div class="card">
+      <div class="card-icon">👥</div>
+      <div class="card-title">Multiplayer Rooms</div>
+      <div class="card-desc">Up to 8 players per room, synced timer, shared leaderboard.</div>
+      <div class="card-tag">core</div>
+    </div>
+    <div class="card">
+      <div class="card-icon">➕</div>
+      <div class="card-title">4 Operation Types</div>
+      <div class="card-desc">Addition, subtraction, multiplication, division, or a mixed mode.</div>
+      <div class="card-tag">core</div>
+    </div>
+    <div class="card">
+      <div class="card-icon">🏆</div>
+      <div class="card-title">Live Leaderboards</div>
+      <div class="card-desc">Global, daily, and in-game rankings updated in real time.</div>
+      <div class="card-tag">core</div>
+    </div>
+    <div class="card">
+      <div class="card-icon">🎯</div>
+      <div class="card-title">Streak Multipliers</div>
+      <div class="card-desc">Consecutive correct answers multiply points for competitive depth.</div>
+      <div class="card-tag">feature</div>
+    </div>
+    <div class="card">
+      <div class="card-icon">👤</div>
+      <div class="card-title">Player Profiles</div>
+      <div class="card-desc">XP, levels, badges, accuracy stats, and session history.</div>
+      <div class="card-tag">feature</div>
+    </div>
+  </div>
+
+  <h3>Tech Stack Summary</h3>
+  <table class="spec-table">
+    <tr><th>Layer</th><th>Technology</th><th>Rationale</th></tr>
+    <tr><td><strong>Frontend</strong></td><td><code>React 18 + Vite</code></td><td>Fast HMR, component-based UI, real-time state management</td></tr>
+    <tr><td><strong>Routing</strong></td><td><code>React Router v6</code></td><td>Client-side navigation, protected routes</td></tr>
+    <tr><td><strong>State</strong></td><td><code>Zustand</code></td><td>Lightweight global store for game state, auth, scores</td></tr>
+    <tr><td><strong>Styling</strong></td><td><code>Tailwind CSS</code></td><td>Utility-first, rapid UI development</td></tr>
+    <tr><td><strong>Backend</strong></td><td><code>Python + FastAPI</code></td><td>Async-native, auto docs, high performance</td></tr>
+    <tr><td><strong>Real-Time</strong></td><td><code>FastAPI WebSockets</code></td><td>Native WebSocket support, no extra dependencies</td></tr>
+    <tr><td><strong>Database</strong></td><td><code>PostgreSQL 15</code></td><td>Relational integrity for scores, users, sessions</td></tr>
+    <tr><td><strong>ORM</strong></td><td><code>SQLAlchemy 2.0 (async)</code></td><td>Async DB queries, Alembic for migrations</td></tr>
+    <tr><td><strong>Auth</strong></td><td><code>JWT + bcrypt</code></td><td>Stateless tokens, secure password hashing</td></tr>
+    <tr><td><strong>Validation</strong></td><td><code>Pydantic v2</code></td><td>Request/response schemas, auto validation</td></tr>
+  </table>
+</section>
+
+<!-- 02 ARCHITECTURE -->
+<section id="architecture">
+  <div class="section-label">Section 02</div>
+  <h2>System Architecture</h2>
+
+  <p>The system follows a client-server architecture with two distinct communication channels: a standard REST API for stateless operations (auth, profile, leaderboards) and a persistent WebSocket connection for all real-time game events.</p>
+
+  <div class="arch-diagram">
+    <div style="margin-bottom: 24px; color: #6e7681; font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase;">Client Layer</div>
+    <div style="display: flex; gap: 16px; align-items: center; flex-wrap: wrap; margin-bottom: 32px;">
+      <span class="arch-box box-react">React + Vite</span>
+      <span style="color: var(--muted)">·</span>
+      <span style="color: var(--muted); font-size: 12px;">Zustand State</span>
+      <span style="color: var(--muted)">·</span>
+      <span style="color: var(--muted); font-size: 12px;">React Router</span>
+      <span style="color: var(--muted)">·</span>
+      <span style="color: var(--muted); font-size: 12px;">Tailwind CSS</span>
+    </div>
+
+    <div style="display: flex; gap: 40px; margin-bottom: 8px;">
+      <div style="text-align: center; font-size: 11px; color: var(--accent2);">
+        HTTP/REST<br/>
+        <span style="font-size: 18px;">↕</span>
+      </div>
+      <div style="text-align: center; font-size: 11px; color: #c084fc;">
+        WebSocket<br/>
+        <span style="font-size: 18px;">↕</span>
+      </div>
+    </div>
+
+    <div style="margin-bottom: 8px; color: #6e7681; font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase;">Backend Layer</div>
+    <div style="display: flex; gap: 16px; flex-wrap: wrap; margin-bottom: 32px;">
+      <span class="arch-box box-api">FastAPI REST</span>
+      <span class="arch-box box-ws">FastAPI WebSocket Manager</span>
+    </div>
+    <div style="color: var(--muted); font-size: 18px; margin-bottom: 8px;">↕</div>
+
+    <div style="margin-bottom: 8px; color: #6e7681; font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase;">Data Layer</div>
+    <div style="display: flex; gap: 16px; flex-wrap: wrap;">
+      <span class="arch-box box-db">PostgreSQL (persistent data)</span>
+      <span class="arch-box box-cache">In-Memory Session Store (active game state)</span>
+    </div>
+  </div>
+
+  <div class="callout callout-info">
+    <div class="callout-icon">💡</div>
+    <div class="callout-body"><strong>No Redis needed:</strong> For this game's scale, active game session state (current scores, timer, current question) is held in Python in-memory dictionaries on the server. When a game ends, results are flushed to PostgreSQL. Redis can be added later if horizontal scaling is required.</div>
+  </div>
+
+  <h3>Request Flow — REST</h3>
+  <p>Used for: authentication, profile data, leaderboard queries, game session creation.</p>
+  <pre data-lang="flow"><code>Browser → HTTPS Request → FastAPI Router → Pydantic Validator
+       → Auth Middleware (JWT) → Service Layer → SQLAlchemy → PostgreSQL
+       ← Pydantic Response Model ← JSON Response</code></pre>
+
+  <h3>Request Flow — WebSocket</h3>
+  <p>Used for: all real-time game events — score updates, timer sync, question delivery, leaderboard broadcasts.</p>
+  <pre data-lang="flow"><code>Browser WebSocket connect → FastAPI WS endpoint → ConnectionManager
+  ├── Player joins room → broadcast "player_joined" to room
+  ├── Player submits answer → server validates → update in-memory score
+  │                        → broadcast "score_update" to all in room
+  ├── Timer tick (server-side) → broadcast "timer_tick" every second
+  └── Game ends → flush scores to PostgreSQL → broadcast "game_over"</code></pre>
+</section>
+
+<!-- 03 PROJECT STRUCTURE -->
+<section id="project-structure">
+  <div class="section-label">Section 03</div>
+  <h2>Project Structure</h2>
+
+  <h3>Backend (FastAPI)</h3>
+  <div class="filetree">
+<span class="ft-dir">backend/</span>
+├── <span class="ft-dir">app/</span>
+│   ├── <span class="ft-file">main.py</span>               <span class="ft-comment"># FastAPI app init, CORS, router includes</span>
+│   ├── <span class="ft-file">config.py</span>             <span class="ft-comment"># Settings via pydantic-settings (.env)</span>
+│   ├── <span class="ft-file">database.py</span>           <span class="ft-comment"># Async SQLAlchemy engine + session factory</span>
+│   ├── <span class="ft-dir">models/</span>               <span class="ft-comment"># SQLAlchemy ORM models</span>
+│   │   ├── <span class="ft-file">user.py</span>
+│   │   ├── <span class="ft-file">session.py</span>
+│   │   └── <span class="ft-file">score.py</span>
+│   ├── <span class="ft-dir">schemas/</span>              <span class="ft-comment"># Pydantic request/response schemas</span>
+│   │   ├── <span class="ft-file">auth.py</span>
+│   │   ├── <span class="ft-file">game.py</span>
+│   │   └── <span class="ft-file">leaderboard.py</span>
+│   ├── <span class="ft-dir">routers/</span>              <span class="ft-comment"># FastAPI route handlers</span>
+│   │   ├── <span class="ft-file">auth.py</span>
+│   │   ├── <span class="ft-file">game.py</span>
+│   │   ├── <span class="ft-file">leaderboard.py</span>
+│   │   └── <span class="ft-file">profile.py</span>
+│   ├── <span class="ft-dir">websocket/</span>
+│   │   ├── <span class="ft-file">manager.py</span>           <span class="ft-comment"># ConnectionManager: rooms, broadcast</span>
+│   │   └── <span class="ft-file">events.py</span>            <span class="ft-comment"># WS event handlers (answer, ready, etc.)</span>
+│   ├── <span class="ft-dir">services/</span>             <span class="ft-comment"># Business logic layer</span>
+│   │   ├── <span class="ft-file">game_engine.py</span>       <span class="ft-comment"># Question gen, scoring, timer logic</span>
+│   │   ├── <span class="ft-file">auth_service.py</span>
+│   │   └── <span class="ft-file">leaderboard_service.py</span>
+│   └── <span class="ft-dir">utils/</span>
+│       ├── <span class="ft-file">security.py</span>          <span class="ft-comment"># JWT encode/decode, bcrypt</span>
+│       └── <span class="ft-file">question_gen.py</span>      <span class="ft-comment"># Math question generator</span>
+├── <span class="ft-dir">alembic/</span>                  <span class="ft-comment"># DB migrations</span>
+├── <span class="ft-file">requirements.txt</span>
+└── <span class="ft-file">.env</span>
+  </div>
+
+  <h3>Frontend (React + Vite)</h3>
+  <div class="filetree">
+<span class="ft-dir">frontend/</span>
+├── <span class="ft-dir">src/</span>
+│   ├── <span class="ft-file">main.jsx</span>              <span class="ft-comment"># React entry point</span>
+│   ├── <span class="ft-file">App.jsx</span>               <span class="ft-comment"># Router setup, layout wrapper</span>
+│   ├── <span class="ft-dir">pages/</span>
+│   │   ├── <span class="ft-file">Home.jsx</span>             <span class="ft-comment"># Landing / lobby selector</span>
+│   │   ├── <span class="ft-file">Game.jsx</span>             <span class="ft-comment"># Main game screen</span>
+│   │   ├── <span class="ft-file">Results.jsx</span>          <span class="ft-comment"># Post-game results</span>
+│   │   ├── <span class="ft-file">Leaderboard.jsx</span>      <span class="ft-comment"># Global leaderboard page</span>
+│   │   └── <span class="ft-file">Profile.jsx</span>          <span class="ft-comment"># Player stats page</span>
+│   ├── <span class="ft-dir">components/</span>
+│   │   ├── <span class="ft-file">QuestionCard.jsx</span>     <span class="ft-comment"># Displays current math question</span>
+│   │   ├── <span class="ft-file">AnswerInput.jsx</span>      <span class="ft-comment"># Auto-focused input + submit</span>
+│   │   ├── <span class="ft-file">Timer.jsx</span>            <span class="ft-comment"># Animated countdown ring</span>
+│   │   ├── <span class="ft-file">Scoreboard.jsx</span>       <span class="ft-comment"># Live in-game player ranking</span>
+│   │   ├── <span class="ft-file">StreakCounter.jsx</span>    <span class="ft-comment"># Streak display with multiplier</span>
+│   │   └── <span class="ft-file">Lobby.jsx</span>            <span class="ft-comment"># Room create/join UI</span>
+│   ├── <span class="ft-dir">store/</span>
+│   │   ├── <span class="ft-file">gameStore.js</span>         <span class="ft-comment"># Zustand: game state, scores, timer</span>
+│   │   └── <span class="ft-file">authStore.js</span>         <span class="ft-comment"># Zustand: user, JWT token</span>
+│   ├── <span class="ft-dir">hooks/</span>
+│   │   ├── <span class="ft-file">useWebSocket.js</span>      <span class="ft-comment"># WS connection lifecycle hook</span>
+│   │   └── <span class="ft-file">useGameTimer.js</span>      <span class="ft-comment"># Local timer sync hook</span>
+│   └── <span class="ft-dir">api/</span>
+│       └── <span class="ft-file">client.js</span>            <span class="ft-comment"># Axios instance with JWT interceptor</span>
+├── <span class="ft-file">index.html</span>
+├── <span class="ft-file">vite.config.js</span>
+└── <span class="ft-file">tailwind.config.js</span>
+  </div>
+</section>
+
+<!-- 04 DATABASE -->
+<section id="database">
+  <div class="section-label">Section 04</div>
+  <h2>Database Schema</h2>
+  <p>PostgreSQL 15. All tables use UUID primary keys. Timestamps in UTC.</p>
+
+  <div class="schema-block">
+    <div class="schema-name">TABLE: users</div>
+    <div class="schema-field"><span class="sf-name">id</span><span class="sf-type">UUID</span><span class="sf-note">PK, default gen_random_uuid()</span></div>
+    <div class="schema-field"><span class="sf-name">username</span><span class="sf-type">VARCHAR(32)</span><span class="sf-note">UNIQUE, NOT NULL</span></div>
+    <div class="schema-field"><span class="sf-name">email</span><span class="sf-type">VARCHAR(255)</span><span class="sf-note">UNIQUE, NOT NULL</span></div>
+    <div class="schema-field"><span class="sf-name">password_hash</span><span class="sf-type">VARCHAR(255)</span><span class="sf-note">bcrypt hash</span></div>
+    <div class="schema-field"><span class="sf-name">avatar_seed</span><span class="sf-type">VARCHAR(32)</span><span class="sf-note">Used to generate deterministic avatar</span></div>
+    <div class="schema-field"><span class="sf-name">xp</span><span class="sf-type">INTEGER</span><span class="sf-note">DEFAULT 0</span></div>
+    <div class="schema-field"><span class="sf-name">level</span><span class="sf-type">INTEGER</span><span class="sf-note">DEFAULT 1, computed from XP</span></div>
+    <div class="schema-field"><span class="sf-name">total_games</span><span class="sf-type">INTEGER</span><span class="sf-note">DEFAULT 0</span></div>
+    <div class="schema-field"><span class="sf-name">created_at</span><span class="sf-type">TIMESTAMPTZ</span><span class="sf-note">DEFAULT NOW()</span></div>
+  </div>
+
+  <div class="schema-block">
+    <div class="schema-name">TABLE: game_sessions</div>
+    <div class="schema-field"><span class="sf-name">id</span><span class="sf-type">UUID</span><span class="sf-note">PK</span></div>
+    <div class="schema-field"><span class="sf-name">room_code</span><span class="sf-type">VARCHAR(8)</span><span class="sf-note">UNIQUE, human-readable join code</span></div>
+    <div class="schema-field"><span class="sf-name">host_id</span><span class="sf-type">UUID</span><span class="sf-note">FK → users.id</span></div>
+    <div class="schema-field"><span class="sf-name">mode</span><span class="sf-type">ENUM</span><span class="sf-note">'solo' | 'multiplayer' | 'tournament'</span></div>
+    <div class="schema-field"><span class="sf-name">operation</span><span class="sf-type">ENUM</span><span class="sf-note">'add' | 'sub' | 'mul' | 'div' | 'mixed'</span></div>
+    <div class="schema-field"><span class="sf-name">difficulty</span><span class="sf-type">ENUM</span><span class="sf-note">'easy' | 'medium' | 'hard' | 'extreme'</span></div>
+    <div class="schema-field"><span class="sf-name">duration_seconds</span><span class="sf-type">INTEGER</span><span class="sf-note">DEFAULT 60</span></div>
+    <div class="schema-field"><span class="sf-name">status</span><span class="sf-type">ENUM</span><span class="sf-note">'waiting' | 'active' | 'finished'</span></div>
+    <div class="schema-field"><span class="sf-name">started_at</span><span class="sf-type">TIMESTAMPTZ</span><span class="sf-note">NULL until game begins</span></div>
+    <div class="schema-field"><span class="sf-name">ended_at</span><span class="sf-type">TIMESTAMPTZ</span><span class="sf-note">NULL until game ends</span></div>
+  </div>
+
+  <div class="schema-block">
+    <div class="schema-name">TABLE: session_players  (junction: one row per player per game)</div>
+    <div class="schema-field"><span class="sf-name">id</span><span class="sf-type">UUID</span><span class="sf-note">PK</span></div>
+    <div class="schema-field"><span class="sf-name">session_id</span><span class="sf-type">UUID</span><span class="sf-note">FK → game_sessions.id</span></div>
+    <div class="schema-field"><span class="sf-name">user_id</span><span class="sf-type">UUID</span><span class="sf-note">FK → users.id</span></div>
+    <div class="schema-field"><span class="sf-name">score</span><span class="sf-type">INTEGER</span><span class="sf-note">Final score</span></div>
+    <div class="schema-field"><span class="sf-name">questions_answered</span><span class="sf-type">INTEGER</span><span class="sf-note">Total attempts</span></div>
+    <div class="schema-field"><span class="sf-name">correct_answers</span><span class="sf-type">INTEGER</span><span class="sf-note">Correct only</span></div>
+    <div class="schema-field"><span class="sf-name">best_streak</span><span class="sf-type">INTEGER</span><span class="sf-note">Longest consecutive correct run</span></div>
+    <div class="schema-field"><span class="sf-name">rank</span><span class="sf-type">INTEGER</span><span class="sf-note">Final rank in this session</span></div>
+    <div class="schema-field"><span class="sf-name">xp_earned</span><span class="sf-type">INTEGER</span><span class="sf-note">XP granted for this game</span></div>
+  </div>
+
+  <div class="schema-block">
+    <div class="schema-name">TABLE: daily_leaderboard  (materialized, refreshed hourly)</div>
+    <div class="schema-field"><span class="sf-name">user_id</span><span class="sf-type">UUID</span><span class="sf-note">FK → users.id</span></div>
+    <div class="schema-field"><span class="sf-name">username</span><span class="sf-type">VARCHAR(32)</span><span class="sf-note">Denormalized for query speed</span></div>
+    <div class="schema-field"><span class="sf-name">best_score</span><span class="sf-type">INTEGER</span><span class="sf-note">Highest score that calendar day</span></div>
+    <div class="schema-field"><span class="sf-name">total_questions</span><span class="sf-type">INTEGER</span><span class="sf-note">Sum across all games today</span></div>
+    <div class="schema-field"><span class="sf-name">leaderboard_date</span><span class="sf-type">DATE</span><span class="sf-note">Partition key</span></div>
+  </div>
+
+  <h3>Key Indexes</h3>
+  <pre data-lang="sql"><code><span class="cmt">-- Fast leaderboard lookups</span>
+<span class="kw">CREATE INDEX</span> idx_session_players_score <span class="kw">ON</span> session_players(score <span class="kw">DESC</span>);
+<span class="kw">CREATE INDEX</span> idx_daily_leaderboard_date <span class="kw">ON</span> daily_leaderboard(leaderboard_date, best_score <span class="kw">DESC</span>);
+
+<span class="cmt">-- Fast room lookups</span>
+<span class="kw">CREATE UNIQUE INDEX</span> idx_room_code <span class="kw">ON</span> game_sessions(room_code);
+
+<span class="cmt">-- User game history</span>
+<span class="kw">CREATE INDEX</span> idx_sp_user_id <span class="kw">ON</span> session_players(user_id);</code></pre>
+</section>
+
+<!-- 05 REST API -->
+<section id="api">
+  <div class="section-label">Section 05</div>
+  <h2>REST API Endpoints</h2>
+  <p>Base URL: <code>/api/v1</code>. All protected endpoints require <code>Authorization: Bearer &lt;JWT&gt;</code>. FastAPI auto-generates interactive docs at <code>/docs</code>.</p>
+
+  <h3>Authentication</h3>
+  <div class="endpoint"><span class="method POST">POST</span><div><div class="ep-path">/auth/register</div><div class="ep-desc">Register new user. Body: <code>username, email, password</code>. Returns JWT + user object.</div></div></div>
+  <div class="endpoint"><span class="method POST">POST</span><div><div class="ep-path">/auth/login</div><div class="ep-desc">Login with email + password. Returns JWT access token (24h expiry).</div></div></div>
+  <div class="endpoint"><span class="method GET">GET</span><div><div class="ep-path">/auth/me</div><div class="ep-desc">Returns current authenticated user's profile. Protected.</div></div></div>
+
+  <h3>Game Sessions</h3>
+  <div class="endpoint"><span class="method POST">POST</span><div><div class="ep-path">/game/create</div><div class="ep-desc">Create a new game room. Body: <code>mode, operation, difficulty</code>. Returns session object with <code>room_code</code>.</div></div></div>
+  <div class="endpoint"><span class="method GET">GET</span><div><div class="ep-path">/game/join/{room_code}</div><div class="ep-desc">Validate room code and return session details before WS connection.</div></div></div>
+  <div class="endpoint"><span class="method GET">GET</span><div><div class="ep-path">/game/session/{session_id}</div><div class="ep-desc">Returns full session result after game ends. Includes all player scores and ranks.</div></div></div>
+
+  <h3>Leaderboards</h3>
+  <div class="endpoint"><span class="method GET">GET</span><div><div class="ep-path">/leaderboard/daily?limit=20&page=1</div><div class="ep-desc">Today's top scores. Paginated. Optional query params: <code>operation, difficulty</code>.</div></div></div>
+  <div class="endpoint"><span class="method GET">GET</span><div><div class="ep-path">/leaderboard/all-time?limit=20</div><div class="ep-desc">All-time highest scores. Paginated.</div></div></div>
+  <div class="endpoint"><span class="method GET">GET</span><div><div class="ep-path">/leaderboard/me/rank</div><div class="ep-desc">Returns the authenticated user's rank on daily and all-time boards.</div></div></div>
+
+  <h3>Player Profile</h3>
+  <div class="endpoint"><span class="method GET">GET</span><div><div class="ep-path">/profile/{username}</div><div class="ep-desc">Public profile: username, level, XP, total games, average accuracy, badges.</div></div></div>
+  <div class="endpoint"><span class="method GET">GET</span><div><div class="ep-path">/profile/me/history?limit=10</div><div class="ep-desc">Current user's recent game history with scores, accuracy, and rank.</div></div></div>
+
+  <h3>Sample Pydantic Schemas</h3>
+  <pre data-lang="python"><code><span class="cmt"># schemas/game.py</span>
+<span class="kw">from</span> pydantic <span class="kw">import</span> BaseModel
+<span class="kw">from</span> enum <span class="kw">import</span> Enum
+
+<span class="kw">class</span> <span class="cls">OperationType</span>(str, Enum):
+    add = <span class="str">"add"</span>
+    sub = <span class="str">"sub"</span>
+    mul = <span class="str">"mul"</span>
+    div = <span class="str">"div"</span>
+    mixed = <span class="str">"mixed"</span>
+
+<span class="kw">class</span> <span class="cls">CreateGameRequest</span>(BaseModel):
+    mode: str = <span class="str">"multiplayer"</span>
+    operation: OperationType = OperationType.mixed
+    difficulty: str = <span class="str">"medium"</span>
+
+<span class="kw">class</span> <span class="cls">GameSessionResponse</span>(BaseModel):
+    session_id: str
+    room_code: str
+    operation: OperationType
+    difficulty: str
+    status: str
+    player_count: int
+
+<span class="kw">class</span> <span class="cls">LeaderboardEntry</span>(BaseModel):
+    rank: int
+    username: str
+    score: int
+    questions_answered: int
+    accuracy: float  <span class="cmt"># 0.0 – 1.0</span>
+    level: int</code></pre>
+</section>
+
+<!-- 06 WEBSOCKET -->
+<section id="websocket">
+  <div class="section-label">Section 06</div>
+  <h2>WebSocket Protocol</h2>
+
+  <p>WebSocket endpoint: <code>ws://host/ws/game/{room_code}?token={JWT}</code></p>
+
+  <div class="callout callout-info">
+    <div class="callout-icon">🔌</div>
+    <div class="callout-body"><strong>Authentication:</strong> JWT is passed as a query parameter on connect. The server validates it before upgrading the connection. If invalid, the server closes with code 4001.</div>
+  </div>
+
+  <h3>Client → Server Events</h3>
+  <table class="spec-table">
+    <tr><th>Event Type</th><th>Payload</th><th>Description</th></tr>
+    <tr><td><code>player_ready</code></td><td><code>{}</code></td><td>Player signals ready in lobby. Game starts when all players are ready (or host forces start).</td></tr>
+    <tr><td><code>submit_answer</code></td><td><code>{"answer": 42}</code></td><td>Player submits answer for current question. Server validates and responds immediately.</td></tr>
+    <tr><td><code>request_next</code></td><td><code>{}</code></td><td>Client requests next question (sent after receiving answer feedback).</td></tr>
+  </table>
+
+  <h3>Server → Client Events</h3>
+  <table class="spec-table">
+    <tr><th>Event Type</th><th>Payload</th><th>Description</th></tr>
+    <tr><td><code>game_starting</code></td><td><code>{"countdown": 3}</code></td><td>Broadcast to room when all players ready. Client shows countdown.</td></tr>
+    <tr><td><code>new_question</code></td><td><code>{"q_id": "...", "question": "8 × 7", "question_num": 12}</code></td><td>Sent to individual player only — not broadcast. Server generates per-player.</td></tr>
+    <tr><td><code>answer_result</code></td><td><code>{"correct": true, "score": 120, "streak": 5, "multiplier": 1.5}</code></td><td>Sent to answering player only. Immediately follows submit_answer.</td></tr>
+    <tr><td><code>score_update</code></td><td><code>{"players": [{username, score, answered, streak}]}</code></td><td>Broadcast to all in room on any score change. Drives live leaderboard.</td></tr>
+    <tr><td><code>timer_tick</code></td><td><code>{"seconds_remaining": 45}</code></td><td>Broadcast every second by server. Client uses this as authoritative timer.</td></tr>
+    <tr><td><code>game_over</code></td><td><code>{"session_id": "...", "final_rankings": [...]}</code></td><td>Broadcast when timer hits 0. Contains final leaderboard.</td></tr>
+    <tr><td><code>player_joined</code></td><td><code>{"username": "...", "player_count": 3}</code></td><td>Broadcast to room when a new player connects to lobby.</td></tr>
+    <tr><td><code>player_left</code></td><td><code>{"username": "...", "player_count": 2}</code></td><td>Broadcast when a player disconnects mid-game.</td></tr>
+  </table>
+
+  <h3>ConnectionManager (Python)</h3>
+  <pre data-lang="python"><code><span class="cmt"># websocket/manager.py</span>
+<span class="kw">from</span> collections <span class="kw">import</span> defaultdict
+<span class="kw">from</span> fastapi <span class="kw">import</span> WebSocket
+<span class="kw">import</span> json
+
+<span class="kw">class</span> <span class="cls">ConnectionManager</span>:
+    <span class="kw">def</span> <span class="fn">__init__</span>(self):
+        <span class="cmt"># room_code → list of (websocket, user_id)</span>
+        self.rooms: dict[str, list] = defaultdict(list)
+        <span class="cmt"># room_code → in-memory game state</span>
+        self.game_state: dict[str, dict] = {}
+
+    <span class="kw">async def</span> <span class="fn">connect</span>(self, ws: WebSocket, room: str, user_id: str):
+        <span class="kw">await</span> ws.accept()
+        self.rooms[room].append((ws, user_id))
+
+    <span class="kw">async def</span> <span class="fn">broadcast</span>(self, room: str, event: str, data: dict):
+        msg = json.dumps({<span class="str">"type"</span>: event, <span class="str">"data"</span>: data})
+        <span class="kw">for</span> ws, _ <span class="kw">in</span> self.rooms[room]:
+            <span class="kw">await</span> ws.send_text(msg)
+
+    <span class="kw">async def</span> <span class="fn">send_to</span>(self, ws: WebSocket, event: str, data: dict):
+        <span class="kw">await</span> ws.send_text(json.dumps({<span class="str">"type"</span>: event, <span class="str">"data"</span>: data}))
+
+    <span class="kw">def</span> <span class="fn">disconnect</span>(self, ws: WebSocket, room: str):
+        self.rooms[room] = [(w, u) <span class="kw">for</span> w, u <span class="kw">in</span> self.rooms[room] <span class="kw">if</span> w != ws]</code></pre>
+</section>
+
+<!-- 07 FRONTEND -->
+<section id="frontend">
+  <div class="section-label">Section 07</div>
+  <h2>Frontend Design</h2>
+
+  <h3>Page Flow</h3>
+  <pre data-lang="routes"><code>/                → Home.jsx        (lobby: create room / join room / solo)
+/game/:roomCode  → Game.jsx        (active game: question + timer + scoreboard)
+/results/:id     → Results.jsx     (post-game: rankings, stats, XP gained)
+/leaderboard     → Leaderboard.jsx (daily + all-time boards)
+/profile/:user   → Profile.jsx     (stats, badges, history)
+/login           → Login.jsx
+/register        → Register.jsx</code></pre>
+
+  <h3>Zustand Game Store</h3>
+  <pre data-lang="javascript"><code><span class="cmt">// store/gameStore.js</span>
+<span class="kw">import</span> { create } from <span class="str">'zustand'</span>
+
+<span class="kw">const</span> useGameStore = <span class="fn">create</span>((set, get) => ({
+  <span class="cmt">// Session</span>
+  sessionId: null,
+  roomCode: null,
+  status: <span class="str">'idle'</span>, <span class="cmt">// 'idle'|'lobby'|'countdown'|'active'|'finished'</span>
+
+  <span class="cmt">// Current question</span>
+  currentQuestion: null,
+  questionNum: <span class="num">0</span>,
+
+  <span class="cmt">// Player's own state</span>
+  myScore: <span class="num">0</span>,
+  myStreak: <span class="num">0</span>,
+  myMultiplier: <span class="num">1.0</span>,
+  answeredCount: <span class="num">0</span>,
+
+  <span class="cmt">// Timer (driven by server ticks)</span>
+  secondsRemaining: <span class="num">60</span>,
+
+  <span class="cmt">// All players in room (for scoreboard)</span>
+  players: [],
+
+  <span class="cmt">// Actions</span>
+  setQuestion: (q) => set({ currentQuestion: q }),
+  updateScores: (players) => set({ players }),
+  tickTimer: (s) => set({ secondsRemaining: s }),
+  reset: () => set({ myScore: <span class="num">0</span>, myStreak: <span class="num">0</span>, questionNum: <span class="num">0</span> })
+}))</code></pre>
+
+  <h3>WebSocket Hook</h3>
+  <pre data-lang="javascript"><code><span class="cmt">// hooks/useWebSocket.js</span>
+<span class="kw">import</span> { useEffect, useRef } from <span class="str">'react'</span>
+<span class="kw">import</span> useGameStore from <span class="str">'../store/gameStore'</span>
+
+<span class="kw">export function</span> <span class="fn">useWebSocket</span>(roomCode, token) {
+  <span class="kw">const</span> ws = useRef(null)
+  <span class="kw">const</span> { setQuestion, updateScores, tickTimer } = <span class="fn">useGameStore</span>()
+
+  <span class="fn">useEffect</span>(() => {
+    ws.current = <span class="kw">new</span> WebSocket(
+      `ws://localhost:8000/ws/game/${roomCode}?token=${token}`
+    )
+
+    ws.current.onmessage = (e) => {
+      <span class="kw">const</span> { type, data } = JSON.<span class="fn">parse</span>(e.data)
+      <span class="kw">switch</span> (type) {
+        <span class="kw">case</span> <span class="str">'new_question'</span>:   <span class="kw">return</span> <span class="fn">setQuestion</span>(data)
+        <span class="kw">case</span> <span class="str">'score_update'</span>:   <span class="kw">return</span> <span class="fn">updateScores</span>(data.players)
+        <span class="kw">case</span> <span class="str">'timer_tick'</span>:     <span class="kw">return</span> <span class="fn">tickTimer</span>(data.seconds_remaining)
+        <span class="cmt">// ... handle other events</span>
+      }
+    }
+
+    <span class="kw">return</span> () => ws.current?.<span class="fn">close</span>()
+  }, [roomCode])
+
+  <span class="kw">const</span> send = (type, data = {}) =>
+    ws.current?.<span class="fn">send</span>(JSON.<span class="fn">stringify</span>({ type, data }))
+
+  <span class="kw">return</span> { send }
+}</code></pre>
+
+  <h3>UI Component Specifications</h3>
+  <table class="spec-table">
+    <tr><th>Component</th><th>Key Behavior</th></tr>
+    <tr><td><strong>QuestionCard</strong></td><td>Large centered display. Animates in on each new question (slide + fade). Shows operation symbol and operands prominently.</td></tr>
+    <tr><td><strong>AnswerInput</strong></td><td>Auto-focused on mount and after each answer. Numeric keyboard on mobile. Enter/Space submits. Clears immediately on submit.</td></tr>
+    <tr><td><strong>Timer</strong></td><td>SVG circular progress ring. Counts down from server ticks. Color shifts: green → amber (20s) → red (10s). Pulses at 5s.</td></tr>
+    <tr><td><strong>Scoreboard</strong></td><td>Sorted list updating live. Animates position changes. Highlights current player's row.</td></tr>
+    <tr><td><strong>StreakCounter</strong></td><td>Shows current streak as a flame counter. Multiplier badge appears at 5+ streak.</td></tr>
+  </table>
+</section>
+
+<!-- 08 GAME LOGIC -->
+<section id="game-logic">
+  <div class="section-label">Section 08</div>
+  <h2>Game Logic</h2>
+
+  <h3>Question Generator</h3>
+  <pre data-lang="python"><code><span class="cmt"># utils/question_gen.py</span>
+<span class="kw">import</span> random
+
+RANGES = {
+    <span class="str">"easy"</span>:    (<span class="num">1</span>, <span class="num">10</span>),
+    <span class="str">"medium"</span>:  (<span class="num">1</span>, <span class="num">50</span>),
+    <span class="str">"hard"</span>:    (<span class="num">1</span>, <span class="num">100</span>),
+    <span class="str">"extreme"</span>: (<span class="num">10</span>, <span class="num">999</span>),
+}
+
+<span class="kw">def</span> <span class="fn">generate_question</span>(operation: str, difficulty: str) -> dict:
+    lo, hi = RANGES[difficulty]
+    op = operation <span class="kw">if</span> operation != <span class="str">"mixed"</span> <span class="kw">else</span> random.<span class="fn">choice</span>([<span class="str">"add"</span>,<span class="str">"sub"</span>,<span class="str">"mul"</span>,<span class="str">"div"</span>])
+    a, b = random.<span class="fn">randint</span>(lo, hi), random.<span class="fn">randint</span>(lo, hi)
+
+    <span class="kw">if</span> op == <span class="str">"sub"</span>: a, b = max(a,b), min(a,b)  <span class="cmt"># no negatives</span>
+    <span class="kw">if</span> op == <span class="str">"div"</span>:
+        b = random.<span class="fn">randint</span>(<span class="num">1</span>, <span class="num">12</span>)
+        a = b * random.<span class="fn">randint</span>(<span class="num">1</span>, <span class="num">12</span>)  <span class="cmt"># always whole number result</span>
+
+    symbols = {<span class="str">"add"</span>:<span class="str">"+"</span>, <span class="str">"sub"</span>:<span class="str">"−"</span>, <span class="str">"mul"</span>:<span class="str">"×"</span>, <span class="str">"div"</span>:<span class="str">"÷"</span>}
+    answers = {<span class="str">"add"</span>: a+b, <span class="str">"sub"</span>: a-b, <span class="str">"mul"</span>: a*b, <span class="str">"div"</span>: a//b}
+
+    <span class="kw">return</span> {
+        <span class="str">"question"</span>: f<span class="str">"{a} {symbols[op]} {b}"</span>,
+        <span class="str">"answer"</span>: answers[op],
+        <span class="str">"operation"</span>: op
+    }</code></pre>
+
+  <h3>Scoring Formula</h3>
+  <table class="spec-table">
+    <tr><th>Condition</th><th>Points</th></tr>
+    <tr><td>Correct answer (base)</td><td>+10 pts</td></tr>
+    <tr><td>Streak 5–9 (×1.5 multiplier)</td><td>+15 pts</td></tr>
+    <tr><td>Streak 10–19 (×2.0 multiplier)</td><td>+20 pts</td></tr>
+    <tr><td>Streak 20+ (×3.0 multiplier)</td><td>+30 pts</td></tr>
+    <tr><td>Wrong answer</td><td>0 pts, streak resets to 0</td></tr>
+    <tr><td>XP per correct answer</td><td>+2 XP</td></tr>
+    <tr><td>Win bonus XP</td><td>+50 XP</td></tr>
+  </table>
+
+  <h3>Server-Side Timer</h3>
+  <pre data-lang="python"><code><span class="kw">import</span> asyncio
+
+<span class="kw">async def</span> <span class="fn">run_game_timer</span>(room_code: str, manager: ConnectionManager):
+    <span class="kw">for</span> remaining <span class="kw">in</span> <span class="fn">range</span>(<span class="num">60</span>, <span class="num">-1</span>, <span class="num">-1</span>):
+        <span class="kw">await</span> manager.<span class="fn">broadcast</span>(room_code, <span class="str">"timer_tick"</span>, {<span class="str">"seconds_remaining"</span>: remaining})
+        <span class="kw">if</span> remaining == <span class="num">0</span>:
+            <span class="kw">await</span> <span class="fn">end_game</span>(room_code, manager)
+            <span class="kw">return</span>
+        <span class="kw">await</span> asyncio.<span class="fn">sleep</span>(<span class="num">1</span>)</code></pre>
+
+  <div class="callout callout-warn">
+    <div class="callout-icon">⚠️</div>
+    <div class="callout-body"><strong>Anti-cheat:</strong> Answer validation always happens on the server. The client never receives the correct answer in advance. Question IDs are UUID-based and single-use per player session. Rate limiting (max 5 submissions/second per player) prevents automation.</div>
+  </div>
+</section>
+
+<!-- 09 SECURITY -->
+<section id="security">
+  <div class="section-label">Section 09</div>
+  <h2>Security Considerations</h2>
+
+  <div class="cards">
+    <div class="card">
+      <div class="card-icon">🔐</div>
+      <div class="card-title">JWT Authentication</div>
+      <div class="card-desc">HS256-signed tokens, 24h expiry, validated on every API call and WebSocket upgrade.</div>
+      <div class="card-tag">auth</div>
+    </div>
+    <div class="card">
+      <div class="card-icon">🔑</div>
+      <div class="card-title">Password Security</div>
+      <div class="card-desc">bcrypt with work factor 12. Passwords never stored or logged in plain text.</div>
+      <div class="card-tag">auth</div>
+    </div>
+    <div class="card">
+      <div class="card-icon">🚦</div>
+      <div class="card-title">Rate Limiting</div>
+      <div class="card-desc">Login attempts: 5/min. Answer submissions: 5/sec. Room creation: 10/hour.</div>
+      <div class="card-tag">abuse</div>
+    </div>
+    <div class="card">
+      <div class="card-icon">🌐</div>
+      <div class="card-title">CORS</div>
+      <div class="card-desc">FastAPI CORS middleware configured to allow only the frontend origin.</div>
+      <div class="card-tag">web</div>
+    </div>
+    <div class="card">
+      <div class="card-icon">✅</div>
+      <div class="card-title">Server-Side Validation</div>
+      <div class="card-desc">All answers validated server-side. Correct answers never sent to client. Pydantic validates all inputs.</div>
+      <div class="card-tag">game</div>
+    </div>
+    <div class="card">
+      <div class="card-icon">🛡️</div>
+      <div class="card-title">SQL Injection</div>
+      <div class="card-desc">SQLAlchemy ORM with parameterized queries throughout. No raw SQL string formatting.</div>
+      <div class="card-tag">db</div>
+    </div>
+  </div>
+</section>
+
+<!-- 10 ROADMAP -->
+<section id="roadmap">
+  <div class="section-label">Section 10</div>
+  <h2>Development Roadmap</h2>
+
+  <div class="phases">
+    <div class="phase">
+      <div class="phase-num">1</div>
+      <div class="phase-content">
+        <div class="phase-tag">Week 1–2 · Foundation</div>
+        <h4>Backend Foundation + Solo Mode</h4>
+        <p>Set up FastAPI project, PostgreSQL with Alembic migrations, user registration/login with JWT, question generator, solo game REST flow (no WebSockets yet). Frontend: Vite + React setup, auth pages, basic game screen.</p>
+        <div class="badge-row">
+          <span class="badge hi">FastAPI setup</span>
+          <span class="badge hi">DB schema</span>
+          <span class="badge hi">Auth API</span>
+          <span class="badge hi">Question gen</span>
+          <span class="badge med">React auth pages</span>
+          <span class="badge med">Basic game screen</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="phase">
+      <div class="phase-num">2</div>
+      <div class="phase-content">
+        <div class="phase-tag">Week 3–4 · Real-Time Core</div>
+        <h4>WebSockets + Multiplayer</h4>
+        <p>Build ConnectionManager, WebSocket endpoint, server-side timer, in-memory game state. Frontend: useWebSocket hook, live scoreboard component, Timer ring, answer input with instant feedback.</p>
+        <div class="badge-row">
+          <span class="badge hi">WS manager</span>
+          <span class="badge hi">Server timer</span>
+          <span class="badge hi">Score broadcast</span>
+          <span class="badge med">Scoreboard UI</span>
+          <span class="badge med">Timer component</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="phase">
+      <div class="phase-num">3</div>
+      <div class="phase-content">
+        <div class="phase-tag">Week 5 · Progression</div>
+        <h4>Leaderboards + Profiles + XP</h4>
+        <p>Daily leaderboard table, all-time rankings, XP system, level calculation, player profile page, game history API and UI.</p>
+        <div class="badge-row">
+          <span class="badge hi">Leaderboard API</span>
+          <span class="badge hi">XP & levels</span>
+          <span class="badge med">Profile page</span>
+          <span class="badge med">History page</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="phase">
+      <div class="phase-num">4</div>
+      <div class="phase-content">
+        <div class="phase-tag">Week 6 · Polish</div>
+        <h4>UX, Animations & Edge Cases</h4>
+        <p>Streak multiplier animations, timer color transitions, answer feedback flashes, disconnect handling, reconnect logic, mobile responsiveness, basic accessibility pass.</p>
+        <div class="badge-row">
+          <span class="badge med">Animations</span>
+          <span class="badge med">Mobile UI</span>
+          <span class="badge warn">Disconnect handling</span>
+          <span class="badge warn">Edge cases</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <h3>Environment Variables</h3>
+  <pre data-lang=".env"><code><span class="cmt"># backend/.env</span>
+DATABASE_URL=postgresql+asyncpg://user:pass@localhost/mathblitz
+SECRET_KEY=your-256-bit-secret-key-here
+ACCESS_TOKEN_EXPIRE_MINUTES=1440
+CORS_ORIGINS=http://localhost:5173
+BCRYPT_ROUNDS=12
+
+<span class="cmt"># frontend/.env</span>
+VITE_API_URL=http://localhost:8000/api/v1
+VITE_WS_URL=ws://localhost:8000/ws</code></pre>
+
+  <div class="callout callout-tip">
+    <div class="callout-icon">🚀</div>
+    <div class="callout-body"><strong>Recommended deployment:</strong> Frontend → Vercel (free). Backend → Railway or Render (free tier). Database → Supabase or Railway Postgres. All three can be connected and running for zero cost during development.</div>
+  </div>
+</section>
+
+</div><!-- /content -->
+</div><!-- /layout -->
+
+</body>
+</html>
