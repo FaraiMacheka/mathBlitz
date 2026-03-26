@@ -1,9 +1,12 @@
 import { API_URL } from "./config";
+import { getStoredAuthToken } from "../store/authStore";
 
 async function request(path, options = {}) {
+  const token = getStoredAuthToken();
   const response = await fetch(`${API_URL}${path}`, {
     headers: {
       "Content-Type": "application/json",
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
       ...(options.headers || {}),
     },
     ...options,
@@ -35,6 +38,10 @@ export function loginUser(payload) {
     method: "POST",
     body: JSON.stringify(payload),
   });
+}
+
+export function getCurrentUser() {
+  return request("/auth/me");
 }
 
 export function createGame(payload) {

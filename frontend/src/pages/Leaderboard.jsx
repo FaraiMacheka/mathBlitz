@@ -5,6 +5,7 @@ import { useAuthStore } from "../store/authStore";
 export default function LeaderboardPage() {
   const user = useAuthStore((state) => state.user);
   const isGuest = useAuthStore((state) => state.isGuest);
+  const token = useAuthStore((state) => state.token);
   const [daily, setDaily] = useState([]);
   const [allTime, setAllTime] = useState([]);
   const [myRank, setMyRank] = useState(null);
@@ -16,18 +17,23 @@ export default function LeaderboardPage() {
 
     async function loadData() {
       try {
-        const [dailyData, allTimeData, rankData] = await Promise.all([
-          getDailyLeaderboard(),
-          getAllTimeLeaderboard(),
-          getMyRank(),
-        ]);
+        const [dailyData, allTimeData] = await Promise.all([getDailyLeaderboard(), getAllTimeLeaderboard()]);
         if (ignore) {
           return;
         }
+
         setDaily(dailyData.items || []);
         setAllTime(allTimeData.items || []);
-        setMyRank(rankData);
         setIncentives(dailyData.incentives || allTimeData.incentives || null);
+
+        if (!isGuest && token) {
+          const rankData = await getMyRank();
+          if (!ignore) {
+            setMyRank(rankData);
+          }
+        } else if (!ignore) {
+          setMyRank(null);
+        }
       } catch (loadError) {
         if (!ignore) {
           setError(loadError.message);
@@ -39,7 +45,7 @@ export default function LeaderboardPage() {
     return () => {
       ignore = true;
     };
-  }, []);
+  }, [isGuest, token]);
 
   const playerName = useMemo(() => user?.username || "Guest", [user]);
 
@@ -90,7 +96,12 @@ export default function LeaderboardPage() {
               <strong className="stat-value">#{myRank.all_time_rank ?? "-"}</strong>
             </section>
           </div>
-        ) : null}
+        ) : (
+          <section className="card stack incentive-card">
+            <p className="eyebrow">Save Your Spot</p>
+            <p className="muted">Guest scores are great for practice, but only registered players can own leaderboard ranks, profile pictures, and weekly champion badges.</p>
+          </section>
+        )}
         <section className="card stack incentive-card">
           <p className="eyebrow">Leaderboard Incentives</p>
           <p className="muted">{incentives?.top_25_profile_picture || "Finish in the top 25 to unlock a profile picture on the board."}</p>

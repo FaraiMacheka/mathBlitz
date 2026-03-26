@@ -14,6 +14,8 @@ class Settings(BaseSettings):
     access_token_expire_minutes: int = Field(default=1440, alias="ACCESS_TOKEN_EXPIRE_MINUTES")
     cors_origins: str = Field(default="http://localhost:5173", alias="CORS_ORIGINS")
     bcrypt_rounds: int = Field(default=12, alias="BCRYPT_ROUNDS")
+    admin_end_points_user: str | None = Field(default=None, alias="ADMIN_END_POINTS_USER")
+    admin_end_points_password: str | None = Field(default=None, alias="ADMIN_END_POINTS_PASSWORD")
 
     @property
     def cors_origin_list(self) -> list[str]:

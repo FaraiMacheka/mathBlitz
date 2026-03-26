@@ -1,8 +1,16 @@
-from fastapi import APIRouter, HTTPException
+from collections import defaultdict, deque
+from time import time
 
-from app.utils.security import create_access_token
+from fastapi import APIRouter, Depends, HTTPException, Request, status
+from sqlalchemy import or_, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.database import get_db
+from app.models.user import User
+from app.utils.security import create_access_token, get_current_user, hash_password, verify_password
 
 router = APIRouter(prefix="/auth", tags=["auth"])
+RATE_LIMITS: dict[str, deque] = defaultdict(deque)
 
 
 def normalize_mobile_number(value: str) -> str:
@@ -16,8 +24,49 @@ def normalize_mobile_number(value: str) -> str:
     raise HTTPException(status_code=400, detail="Invalid mobile number format")
 
 
+def enforce_rate_limit(key: str, limit: int, window_seconds: int) -> None:
+    now = time()
+    bucket = RATE_LIMITS[key]
+    while bucket and bucket[0] <= now - window_seconds:
+        bucket.popleft()
+    if len(bucket) >= limit:
+        raise HTTPException(status_code=429, detail="Too many requests. Please try again later.")
+    bucket.append(now)
+
+
+def validate_password_policy(password: str) -> None:
+    checks = {
+        "length": len(password) >= 8,
+        "upper": any(char.isupper() for char in password),
+        "lower": any(char.islower() for char in password),
+        "digit": any(char.isdigit() for char in password),
+        "special": any(not char.isalnum() for char in password),
+    }
+    if not all(checks.values()):
+        raise HTTPException(
+            status_code=400,
+            detail="Password must be at least 8 characters and include uppercase, lowercase, number, and special character.",
+        )
+
+
+def serialize_user(user: User) -> dict:
+    return {
+        "id": user.id,
+        "username": user.username,
+        "mobile_number": user.mobile_number,
+        "xp": user.xp,
+        "level": user.level,
+        "profile_picture_unlocked": user.profile_picture_unlocked,
+        "profile_avatar": user.profile_avatar,
+        "number_one_weeks": user.number_one_weeks,
+    }
+
+
 @router.post("/register")
-async def register(payload: dict) -> dict:
+async def register(payload: dict, request: Request, db: AsyncSession = Depends(get_db)) -> dict:
+    request_host = request.client.host if request.client else "unknown"
+    enforce_rate_limit(f"register:{request_host}", limit=5, window_seconds=60)
+
     username = (payload.get("username") or "").strip()
     mobile_number = normalize_mobile_number(payload.get("mobile_number", ""))
     password = payload.get("password", "")
@@ -26,40 +75,63 @@ async def register(payload: dict) -> dict:
 
     if len(username) < 3:
         raise HTTPException(status_code=400, detail="Username must be at least 3 characters")
-    if len(password) < 8:
-        raise HTTPException(status_code=400, detail="Password must be at least 8 characters")
+    validate_password_policy(password)
     if not accepted_terms or not accepted_privacy:
         raise HTTPException(status_code=400, detail="Terms and privacy consent are required")
 
+    existing = await db.execute(select(User).where(or_(User.username == username, User.mobile_number == mobile_number)))
+    if existing.scalar_one_or_none():
+        raise HTTPException(status_code=400, detail="A user with that username or mobile number already exists")
+
+    user = User(
+        username=username,
+        mobile_number=mobile_number,
+        password_hash=hash_password(password),
+        xp=0,
+        level=1,
+        total_games=0,
+        average_accuracy=0.0,
+        daily_best_score=0,
+        all_time_best_score=0,
+        profile_picture_unlocked=False,
+        profile_avatar="👤",
+        number_one_weeks=0,
+        badges=[],
+        champion_badges=[],
+        next_badge_goal="Finish in the top 25 to unlock an avatar, then chase the weekly #1 streak badges.",
+        accepted_terms=accepted_terms,
+        accepted_privacy=accepted_privacy,
+    )
+    db.add(user)
+    await db.commit()
+    await db.refresh(user)
+
     return {
-        "access_token": create_access_token("dev-user-id"),
+        "access_token": create_access_token(user.id),
         "token_type": "bearer",
-        "user": {
-            "id": "dev-user-id",
-            "username": username,
-            "mobile_number": mobile_number,
-            "xp": 0,
-            "level": 1,
-        },
+        "user": serialize_user(user),
     }
 
 
 @router.post("/login")
-async def login(payload: dict) -> dict:
-    mobile_number = normalize_mobile_number(payload.get("mobile_number", "0712345678"))
+async def login(payload: dict, request: Request, db: AsyncSession = Depends(get_db)) -> dict:
+    mobile_number = normalize_mobile_number(payload.get("mobile_number", ""))
+    password = payload.get("password", "")
+    request_host = request.client.host if request.client else "unknown"
+    enforce_rate_limit(f"login:{mobile_number}:{request_host}", limit=5, window_seconds=60)
+
+    result = await db.execute(select(User).where(User.mobile_number == mobile_number))
+    user = result.scalar_one_or_none()
+    if not user or not user.password_hash or not verify_password(password, user.password_hash):
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid mobile number or password")
+
     return {
-        "access_token": create_access_token("dev-user-id"),
+        "access_token": create_access_token(user.id),
         "token_type": "bearer",
-        "user": {
-            "id": "dev-user-id",
-            "username": "demo",
-            "mobile_number": mobile_number,
-            "xp": 42,
-            "level": 3,
-        },
+        "user": serialize_user(user),
     }
 
 
 @router.get("/me")
-async def me() -> dict:
-    return {"id": "dev-user-id", "username": "demo", "mobile_number": "+27712345678", "xp": 42, "level": 3}
+async def me(current_user: User = Depends(get_current_user)) -> dict:
+    return serialize_user(current_user)

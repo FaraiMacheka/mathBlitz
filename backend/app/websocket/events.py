@@ -1,9 +1,11 @@
+import asyncio
 import json
 import random
 import string
 
-from fastapi import WebSocket, WebSocketDisconnect
+from fastapi import WebSocket, WebSocketDisconnect, status
 
+from app.utils.security import decode_access_token
 from app.services.game_engine import (
     ROOMS,
     activate_game,
@@ -64,6 +66,15 @@ async def run_countdown_and_timer(room_code: str) -> None:
 
 async def handle_game_socket(room_code: str, websocket: WebSocket) -> None:
     print(f"[ws] incoming room={room_code} client={websocket.client}")
+    token = websocket.query_params.get("token")
+    if token:
+        try:
+            decode_access_token(token)
+        except Exception as exc:
+            print(f"[ws] auth failed room={room_code}: {exc}")
+            await websocket.close(code=status.WS_1008_POLICY_VIOLATION)
+            return
+
     await websocket.accept()
     print(f"[ws] accepted room={room_code} client={websocket.client}")
     ROOM_CONNECTIONS.setdefault(room_code, []).append(websocket)

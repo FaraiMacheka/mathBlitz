@@ -1,11 +1,14 @@
 import { useEffect, useMemo, useState } from "react";
+import { useParams } from "react-router-dom";
 import { getMyHistory, getProfile } from "../lib/api";
 import { useAuthStore } from "../store/authStore";
 import { useGameStore } from "../store/gameStore";
 
 export default function ProfilePage() {
-  const user = useAuthStore((state) => state.user);
+  const { user: routeUsername } = useParams();
+  const authUser = useAuthStore((state) => state.user);
   const isGuest = useAuthStore((state) => state.isGuest);
+  const token = useAuthStore((state) => state.token);
   const myScore = useGameStore((state) => state.myScore);
   const myStreak = useGameStore((state) => state.myStreak);
   const currentQuestion = useGameStore((state) => state.currentQuestion);
@@ -14,23 +17,34 @@ export default function ProfilePage() {
   const [history, setHistory] = useState([]);
   const [error, setError] = useState("");
 
-  const username = useMemo(() => user?.username || "Guest", [user]);
+  const username = useMemo(() => routeUsername || authUser?.username || "Guest", [authUser, routeUsername]);
+  const isOwnProfile = Boolean(authUser?.username && authUser.username === username && token && !isGuest);
 
   useEffect(() => {
     let ignore = false;
 
     async function loadData() {
-      if (!user?.username) {
+      if (!username || username === "Guest") {
+        setProfile(null);
+        setHistory([]);
         return;
       }
 
       try {
-        const [profileData, historyData] = await Promise.all([getProfile(user.username), getMyHistory(5)]);
+        const profileData = await getProfile(username);
         if (ignore) {
           return;
         }
         setProfile(profileData);
-        setHistory(historyData.items || []);
+
+        if (isOwnProfile) {
+          const historyData = await getMyHistory(5);
+          if (!ignore) {
+            setHistory(historyData.items || []);
+          }
+        } else if (!ignore) {
+          setHistory([]);
+        }
       } catch (loadError) {
         if (!ignore) {
           setError(loadError.message);
@@ -42,7 +56,7 @@ export default function ProfilePage() {
     return () => {
       ignore = true;
     };
-  }, [user]);
+  }, [isOwnProfile, token, username]);
 
   return (
     <main className="page shell profile-page">
@@ -50,9 +64,11 @@ export default function ProfilePage() {
         <p className="eyebrow">Profile</p>
         <h1>{profile?.profile_picture_unlocked ? `${profile.profile_avatar || "👤"} ${username}` : username}</h1>
         <p className="muted">
-          {isGuest
+          {isGuest && !routeUsername
             ? "You are playing as a guest. Register or login to save your progress, unlock profile picture display, and earn weekly champion badges."
-            : "This view combines your saved profile data with your current game state and leaderboard rewards."}
+            : isOwnProfile
+              ? "This view combines your saved profile data with your current game state and leaderboard rewards."
+              : "Public profile view for a Math Blitz player."}
         </p>
         {error ? <p className="muted">Unable to load profile details: {error}</p> : null}
         <div className="results-grid">
@@ -95,7 +111,7 @@ export default function ProfilePage() {
         <section className="card">
           <p className="eyebrow">Badges</p>
           <div className="badge-row">
-            {(profile?.badges || ["guest-player"]).map((badge) => (
+            {(profile?.badges || (isGuest ? ["guest-player"] : [])).map((badge) => (
               <span className="badge-chip" key={badge}>{badge}</span>
             ))}
             {(profile?.champion_badges || []).map((badge) => (
@@ -106,7 +122,8 @@ export default function ProfilePage() {
         <section className="card">
           <p className="eyebrow">Recent Games</p>
           <div className="score-list">
-            {history.length === 0 ? <p className="muted">No saved history yet.</p> : null}
+            {!isOwnProfile ? <p className="muted">Recent game history is only shown on your own signed-in profile.</p> : null}
+            {isOwnProfile && history.length === 0 ? <p className="muted">No saved history yet.</p> : null}
             {history.map((item) => (
               <div className="score-row" key={item.id}>
                 <span>#{item.rank}</span>
