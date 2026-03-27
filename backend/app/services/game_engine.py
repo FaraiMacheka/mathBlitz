@@ -5,9 +5,9 @@ ROOMS: dict[str, dict] = {}
 
 def build_demo_players() -> list[dict]:
     return [
-        {"username": "MathKing99", "score": 120, "streak": 4, "answered": 12, "is_me": False},
-        {"username": "QuickCalc", "score": 90, "streak": 2, "answered": 9, "is_me": False},
-        {"username": "You", "score": 0, "streak": 0, "answered": 0, "is_me": True},
+        {"username": "MathKing99", "score": 120, "streak": 4, "best_streak": 7, "answered": 12, "incorrect": 3, "is_me": False},
+        {"username": "QuickCalc", "score": 90, "streak": 2, "best_streak": 5, "answered": 9, "incorrect": 4, "is_me": False},
+        {"username": "You", "score": 0, "streak": 0, "best_streak": 0, "answered": 0, "incorrect": 0, "is_me": True},
     ]
 
 
@@ -33,6 +33,7 @@ def create_room(room_code: str, operation: str, difficulty: str) -> dict:
             "question_num": 1,
             "operation": question["operation"],
         },
+        "incorrect_answers": [],
         "final_rankings": [],
     }
     ROOMS[room_code] = session
@@ -91,10 +92,13 @@ def next_question(room_code: str) -> dict | None:
 def submit_answer(room_code: str, answer: int) -> dict:
     session = get_room(room_code)
     me = get_me(session)
-    correct = answer == session["current_answer"]
+    current_question = session["current_question"]
+    correct_answer = session["current_answer"]
+    correct = answer == correct_answer
     if correct:
         me["answered"] += 1
         me["streak"] += 1
+        me["best_streak"] = max(me.get("best_streak", 0), me["streak"])
         if me["streak"] >= 20:
             points = 30
             multiplier = 3.0
@@ -109,6 +113,16 @@ def submit_answer(room_code: str, answer: int) -> dict:
             multiplier = 1.0
         me["score"] += points
     else:
+        me["incorrect"] = me.get("incorrect", 0) + 1
+        session["incorrect_answers"].append(
+            {
+                "question": current_question["question"],
+                "question_num": current_question["question_num"],
+                "submitted_answer": answer,
+                "correct_answer": correct_answer,
+            }
+        )
+        session["incorrect_answers"] = session["incorrect_answers"][-8:]
         me["streak"] = 0
         points = 0
         multiplier = 1.0
@@ -118,9 +132,14 @@ def submit_answer(room_code: str, answer: int) -> dict:
         "correct": correct,
         "score": me["score"],
         "streak": me["streak"],
+        "best_streak": me.get("best_streak", 0),
         "multiplier": multiplier,
         "players": session["players"],
         "points_awarded": points,
+        "submitted_answer": answer,
+        "correct_answer": correct_answer,
+        "question": current_question["question"],
+        "incorrect_count": me.get("incorrect", 0),
     }
 
 
@@ -155,20 +174,27 @@ def finalize_game(room_code: str) -> dict:
             "username": player["username"],
             "score": player["score"],
             "answered": player["answered"],
+            "incorrect": player.get("incorrect", 0),
             "streak": player["streak"],
+            "best_streak": player.get("best_streak", player["streak"]),
             "is_me": player.get("is_me", False),
         }
         for index, player in enumerate(sort_players(session["players"]))
     ]
     me = get_me(session)
+    total_attempts = me["answered"] + me.get("incorrect", 0)
+    accuracy = round((me["answered"] / total_attempts) * 100, 1) if total_attempts else 0.0
     return {
         "session_id": session["session_id"],
         "room_code": session["room_code"],
         "final_rankings": session["final_rankings"],
+        "incorrect_answers": session.get("incorrect_answers", []),
         "stats": {
             "score": me["score"],
             "correct": me["answered"],
-            "best_streak": me["streak"],
+            "incorrect": me.get("incorrect", 0),
+            "accuracy": accuracy,
+            "best_streak": me.get("best_streak", me["streak"]),
             "xp_earned": me["answered"] * 2 + (50 if session["final_rankings"] and session["final_rankings"][0]["is_me"] else 0),
         },
     }
@@ -180,14 +206,19 @@ def get_session_result(session_id: str) -> dict | None:
             if not room["final_rankings"]:
                 return finalize_game(room["room_code"])
             me = get_me(room)
+            total_attempts = me["answered"] + me.get("incorrect", 0)
+            accuracy = round((me["answered"] / total_attempts) * 100, 1) if total_attempts else 0.0
             return {
                 "session_id": room["session_id"],
                 "room_code": room["room_code"],
                 "final_rankings": room["final_rankings"],
+                "incorrect_answers": room.get("incorrect_answers", []),
                 "stats": {
                     "score": me["score"],
                     "correct": me["answered"],
-                    "best_streak": me["streak"],
+                    "incorrect": me.get("incorrect", 0),
+                    "accuracy": accuracy,
+                    "best_streak": me.get("best_streak", me["streak"]),
                     "xp_earned": me["answered"] * 2 + (50 if room["final_rankings"] and room["final_rankings"][0]["is_me"] else 0),
                 },
             }

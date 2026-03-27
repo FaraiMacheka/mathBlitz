@@ -1,259 +1,160 @@
 # Math Blitz Go-Live Checklist
 
-Derived from:
-- `mathblitz_tech_spec.html`
-- `mathblitz_game.html`
+Updated for the current branch state on 2026-03-26.
 
-This checklist is based on the documented product scope for Math Blitz v1.0.0:
-- Browser-based real-time multiplayer math game
-- 60-second rounds
-- Up to 8 players per room
-- React 18 + Vite frontend
-- FastAPI + WebSockets backend
-- PostgreSQL 15 database
-- JWT auth, bcrypt, leaderboards, XP, and profiles
+This checklist now reflects the app as it exists today:
+- guest-first gameplay landing page at `/`
+- React + Vite frontend
+- FastAPI backend with WebSocket gameplay
+- PostgreSQL-backed users, leaderboard/profile seed data, and score history
+- JWT auth for protected REST routes
+- protected `/docs` and `/openapi.json` behind admin login
+- mobile-number registration with Terms/Privacy consent
 
-## 1. Scope Freeze
+Legend:
+- `[x]` implemented in the current codebase
+- `[ ]` still outstanding before production go-live
+- `[~]` partially implemented or implemented only for local/dev use
 
-- [ ] Confirm the launch scope matches the spec and mockup.
-- [ ] Confirm the supported game modes for launch: solo, multiplayer, or both.
-- [ ] Confirm supported operations at launch: `add`, `sub`, `mul`, `div`, `mixed`.
-- [ ] Confirm supported difficulty levels at launch: `easy`, `medium`, `hard`, `extreme`.
-- [ ] Confirm multiplayer room size cap is enforced at `8` players.
-- [ ] Confirm round duration is fixed at `60` seconds everywhere in code and UI.
-- [ ] Confirm launch-critical pages exist and are reachable:
-  - [ ] `/`
-  - [ ] `/game/:roomCode`
-  - [ ] `/results/:id`
-  - [ ] `/leaderboard`
-  - [ ] `/profile/:user`
-  - [ ] `/login`
-  - [ ] `/register`
+## 1. Scope And UX
+
+- [x] `/` opens directly into gameplay.
+- [x] Guest users can play immediately without registering.
+- [x] Users can register or login later for saved identity.
+- [x] Supported operations are exposed in the UI: `add`, `sub`, `mul`, `div`, `mixed`.
+- [x] Supported difficulties are exposed in the UI: `easy`, `medium`, `hard`, `extreme`.
+- [x] Terms page exists at `/terms`.
+- [x] Privacy page exists at `/privacy`.
+- [x] Login page exists at `/login`.
+- [x] Register page exists at `/register`.
+- [x] Leaderboard page exists at `/leaderboard`.
+- [x] Profile page exists at `/profile/:user`.
+- [x] Results page exists at `/results/:id`.
+- [ ] Decide whether public launch includes true multiplayer or only local practice fallback.
+- [ ] Decide whether room hosting/joining should stay visible before persistent multiplayer is hardened.
 
 ## 2. Environment And Secrets
 
-- [ ] Production backend environment variables are defined:
-  - [ ] `DATABASE_URL`
-  - [ ] `SECRET_KEY`
-  - [ ] `ACCESS_TOKEN_EXPIRE_MINUTES`
-  - [ ] `CORS_ORIGINS`
-  - [ ] `BCRYPT_ROUNDS`
-- [ ] Production frontend environment variables are defined:
-  - [ ] `VITE_API_URL`
-  - [ ] `VITE_WS_URL`
-- [ ] `SECRET_KEY` is strong, unique, and not reused from development.
-- [ ] Production URLs point to public HTTPS and WSS endpoints, not localhost.
-- [ ] Secrets are stored in deployment platform secret managers, not committed to the repo.
-- [ ] Separate dev, staging, and prod configuration values exist if multiple environments are used.
+- [x] Backend uses `DATABASE_URL`.
+- [x] Backend uses `SECRET_KEY`.
+- [x] Backend uses `ACCESS_TOKEN_EXPIRE_MINUTES`.
+- [x] Backend uses `CORS_ORIGINS`.
+- [x] Backend uses admin docs credentials from `ADMIN_END_POINTS_USER` and `ADMIN_END_POINTS_PASSWORD`.
+- [x] Frontend uses `VITE_API_URL`.
+- [x] Frontend uses `VITE_WS_URL`.
+- [ ] Rotate the current `SECRET_KEY` before any real deployment.
+- [ ] Move database credentials and all secrets into a proper secret manager.
+- [ ] Remove localhost values for production API and WebSocket configuration.
+- [ ] Define separate dev, staging, and production env values.
 
-## 3. Infrastructure And Deployment
+## 3. Database And Persistence
 
-- [ ] Frontend hosting is selected and configured.
-- [ ] Backend hosting is selected and configured.
-- [ ] PostgreSQL production instance is provisioned.
-- [ ] Backend can connect to the production database from the deployed environment.
-- [ ] TLS/HTTPS is enabled for the frontend.
-- [ ] Secure WebSocket transport (`wss://`) is enabled in production.
-- [ ] API base paths are routed correctly, including `/api/v1`.
-- [ ] WebSocket route is reachable in production at `/ws/game/{room_code}`.
-- [ ] Deployment rollback path is documented and tested.
-- [ ] Domain and DNS records are configured if custom domains are used.
+- [x] PostgreSQL async connection is configured.
+- [x] User model exists.
+- [x] Score history model exists.
+- [x] Leaderboard/profile data can load from PostgreSQL-backed tables.
+- [x] Database bootstrap and seed logic exist.
+- [ ] Replace `create_all` startup bootstrapping with Alembic migrations.
+- [ ] Persist completed game sessions and final rankings in PostgreSQL.
+- [ ] Persist badge unlock progression from trusted game/weekly ranking data instead of seed-only values.
+- [ ] Add backup and restore process for production PostgreSQL.
 
-## 4. Database Readiness
+## 4. Auth And Account Security
 
-- [ ] All required tables exist for users, sessions, and scores.
-- [ ] UUID primary keys are configured as designed.
-- [ ] UTC timestamps are used consistently.
-- [ ] All migrations run cleanly in a fresh production-like environment.
-- [ ] Indexes for leaderboard and session lookups are present.
-- [ ] Seed or bootstrap steps are documented if the app requires initial data.
-- [ ] Backup and restore process is defined for PostgreSQL.
+- [x] Registration uses mobile number instead of email.
+- [x] Registration requires Terms and Privacy consent.
+- [x] Password strength rules are enforced in the frontend.
+- [x] Password policy is enforced in the backend.
+- [x] Passwords are hashed server-side.
+- [x] Login verifies stored password hashes against persisted users.
+- [x] Protected REST endpoints require a bearer token.
+- [x] Auth state persists in the frontend across refreshes.
+- [~] In-memory rate limiting exists for register and login.
+- [ ] Replace in-memory rate limiting with a shared store such as Redis.
+- [ ] Add OTP verification for mobile numbers.
+- [ ] Record consent timestamp and policy version, not just booleans.
+- [ ] Add logout invalidation or token revocation strategy for production.
 
-## 5. Backend API Readiness
+## 5. Admin And API Surface
 
-- [ ] Auth endpoints work end-to-end:
-  - [ ] `POST /api/v1/auth/register`
-  - [ ] `POST /api/v1/auth/login`
-  - [ ] `GET /api/v1/auth/me`
-- [ ] Game endpoints work end-to-end:
-  - [ ] `POST /api/v1/game/create`
-  - [ ] `GET /api/v1/game/join/{room_code}`
-  - [ ] `GET /api/v1/game/session/{session_id}`
-- [ ] Leaderboard endpoints work end-to-end:
-  - [ ] `GET /api/v1/leaderboard/daily`
-  - [ ] `GET /api/v1/leaderboard/all-time`
-  - [ ] `GET /api/v1/leaderboard/me/rank`
-- [ ] Profile endpoints work end-to-end:
-  - [ ] `GET /api/v1/profile/{username}`
-  - [ ] `GET /api/v1/profile/me/history`
-- [ ] FastAPI `/docs` is available or intentionally disabled in production.
-- [ ] Protected endpoints reject missing or invalid JWTs correctly.
-- [ ] Validation errors return stable, user-safe API responses.
+- [x] `/docs` is no longer public by default.
+- [x] `/openapi.json` is no longer public by default.
+- [x] `/docs/login` uses a branded themed login screen.
+- [x] `/docs/logout` exists.
+- [ ] Decide whether production should return `401` or `404` for unauthenticated docs/schema access.
+- [ ] Add structured audit logging for admin docs access attempts.
 
-## 6. WebSocket And Realtime Readiness
+## 6. Gameplay And Realtime
 
-- [ ] JWT authentication on WebSocket connect is enforced.
-- [ ] Invalid WebSocket tokens are rejected with the expected close behavior.
-- [ ] Room join flow works from REST validation into WebSocket connection.
-- [ ] Client-to-server events are implemented and validated:
-  - [ ] `player_ready`
-  - [ ] `submit_answer`
-  - [ ] `request_next`
-- [ ] Server-to-client events are implemented and handled:
-  - [ ] `game_starting`
-  - [ ] `new_question`
-  - [ ] `answer_result`
-  - [ ] `score_update`
-  - [ ] `timer_tick`
-  - [ ] `game_over`
-  - [ ] `player_joined`
-  - [ ] `player_left`
-- [ ] Server remains the source of truth for the game timer.
-- [ ] Score updates broadcast correctly to all players in the room.
-- [ ] Each player receives their own generated question flow correctly.
-- [ ] Disconnect handling is implemented and tested.
-- [ ] Reconnect behavior is defined and tested, or explicitly deferred from launch scope.
+- [x] Question generation supports all configured operation and difficulty modes.
+- [x] Division generation uses whole-number results.
+- [x] Local practice mode works when live socket connection is unavailable.
+- [x] Submit, Enter, and Skip work in local practice mode.
+- [x] Round timer, streak, multiplier, and score are shown in the UI.
+- [x] Results page renders final rankings and score summary.
+- [~] WebSocket gameplay loop exists for live rooms.
+- [~] WebSocket token validation happens when a token is supplied.
+- [ ] Define and enforce a real guest/player identity model on WebSocket actions.
+- [ ] Persist gameplay events server-side for leaderboard integrity.
+- [ ] Add proper reconnect handling for dropped live sessions.
+- [ ] Verify multiplayer behavior with more than one real client end to end.
+- [ ] Enforce room size cap and room membership rules on the server.
 
-## 7. Core Game Logic
+## 7. Leaderboard, Incentives, And Profile
 
-- [ ] Question generation works for every operation and difficulty combination.
-- [ ] Subtraction never generates negative answers if that is still a requirement.
-- [ ] Division only generates whole-number results.
-- [ ] Mixed mode rotates through all supported operations correctly.
-- [ ] Correct answers award points according to the scoring rules.
-- [ ] Streak multipliers apply correctly at:
-  - [ ] `5-9`
-  - [ ] `10-19`
-  - [ ] `20+`
-- [ ] Wrong answers reset streaks and award zero points.
-- [ ] XP awards work for correct answers and game wins.
-- [ ] Final rankings are correct at game end.
-- [ ] Session results persist correctly for post-game views and leaderboards.
+- [x] Daily leaderboard endpoint exists.
+- [x] All-time leaderboard endpoint exists.
+- [x] Signed-in users can fetch their own rank.
+- [x] Public profile endpoint exists.
+- [x] Signed-in users can fetch their own history.
+- [x] Top-25 avatar incentive is represented in the UI and seeded data.
+- [x] Weekly #1 badge incentive is represented in the UI and seeded data.
+- [ ] Compute leaderboard incentives from real persisted ranking history.
+- [ ] Add avatar upload validation/storage before allowing custom profile pictures.
+- [ ] Add anti-cheat checks around score submission before incentives are considered trusted.
 
-## 8. Frontend And UX Readiness
+## 8. Validation And Abuse Prevention
 
-- [ ] Lobby flow supports create room and join room.
-- [ ] Ready-state UX works clearly in multiplayer lobbies.
-- [ ] Game screen shows:
-  - [ ] current question
-  - [ ] answer input
-  - [ ] timer
-  - [ ] live scoreboard
-  - [ ] streak counter
-  - [ ] score
-  - [ ] stats panel or equivalent
-- [ ] Results screen shows final score, ranking, and replay path.
-- [ ] Leaderboard page shows daily and all-time rankings.
-- [ ] Profile page shows XP, level, stats, and history.
-- [ ] Answer input auto-focuses on mount and after each answer.
-- [ ] Enter key submission works reliably.
-- [ ] Mobile numeric keyboard behavior is acceptable.
-- [ ] Timer color transitions work at the documented thresholds:
-  - [ ] green to amber at `20s`
-  - [ ] amber to red at `10s`
-  - [ ] pulse behavior at `5s`
-- [ ] Scoreboard updates live and highlights the current player.
-- [ ] The current game state resets cleanly between matches.
+- [x] Current answers are not exposed to the client in the public room payload.
+- [x] Server-side answer checking exists for live gameplay.
+- [~] Auth endpoints have basic rate limiting.
+- [ ] Add rate limiting for room creation.
+- [ ] Add rate limiting or throttling for answer submissions and skip spam.
+- [ ] Replace raw `dict` request bodies with Pydantic request models.
+- [ ] Add monitoring or alerts for suspicious score spikes, room spam, and auth abuse.
 
-## 9. Security And Abuse Prevention
+## 9. Frontend Quality
 
-- [ ] Passwords are hashed with bcrypt using the intended work factor.
-- [ ] Passwords are never logged or exposed in responses.
-- [ ] JWT expiry is enforced.
-- [ ] JWT verification happens on every protected API request.
-- [ ] JWT verification happens before WebSocket upgrade completion.
-- [ ] CORS is locked down to the production frontend origin.
-- [ ] Input validation is enforced with Pydantic or equivalent schema validation.
-- [ ] Answer validation happens server-side only.
-- [ ] Correct answers are never sent to the client before submission.
-- [ ] Question IDs are single-use per player session if that anti-cheat behavior is implemented.
-- [ ] Rate limiting is in place for:
-  - [ ] login attempts
-  - [ ] answer submissions
-  - [ ] room creation
-- [ ] Abuse and cheating scenarios have at least basic monitoring or logging.
+- [x] Navigation exists across the main app.
+- [x] Login and register flows are visible.
+- [x] Password show/hide exists.
+- [x] Password strength meter exists.
+- [x] Terms and Privacy pages link back into auth flow.
+- [x] Leaderboard and Profile are real screens, not placeholders.
+- [x] Guest users get clear messaging about saved identity and rewards.
+- [ ] Add a clearer production-ready multiplayer state instead of relying on silent fallback where appropriate.
+- [ ] Do a focused accessibility pass on keyboard flow, focus states, and contrast.
+- [ ] Confirm mobile layout and numeric keyboard behavior across actual devices.
 
-## 10. Performance And Reliability
+## 10. Operations And Release
 
-- [ ] Multiplayer games are tested with the target room size under realistic latency.
-- [ ] Timer drift between clients stays within an acceptable range.
-- [ ] Scoreboard update frequency does not overload clients or server.
-- [ ] The backend behaves correctly under concurrent answer submissions.
-- [ ] WebSocket connection cleanup works when players leave.
-- [ ] Long-running rooms do not leak memory or stale connections.
-- [ ] Slow database queries for leaderboards or profile history are identified and addressed.
+- [x] Backend `/health` endpoint exists.
+- [x] Basic websocket logging exists.
+- [x] Backend Python compile check passes.
+- [x] Frontend production build passes.
+- [ ] Upgrade Node from `20.17.0` to `20.19+` or `22.12+`.
+- [ ] Add production logging for auth failures, docs login attempts, and websocket disconnect patterns.
+- [ ] Document rollback steps for backend, frontend, and database changes.
+- [ ] Run a real end-to-end smoke test against the target production-like environment.
 
-## 11. Observability And Operations
+## 11. Release Gate
 
-- [ ] Backend application logs are available in production.
-- [ ] WebSocket connect/disconnect events are logged.
-- [ ] Auth failures and rate-limit hits are logged.
-- [ ] Unhandled backend exceptions are captured.
-- [ ] Frontend runtime errors are captured or at least surfaced in a usable way.
-- [ ] Basic health check endpoint exists for the backend.
-- [ ] A simple manual runbook exists for common incidents:
-  - [ ] backend down
-  - [ ] database unavailable
-  - [ ] websocket failures
-  - [ ] bad deploy rollback
+Do not call this production-ready until all of the following are true:
 
-## 12. QA And Release Validation
-
-- [ ] Happy-path signup, login, create room, play game, view results, and view leaderboard all pass.
-- [ ] Two-player and multi-player manual tests pass.
-- [ ] Solo mode passes if included in launch.
-- [ ] Invalid room code flow shows a clear error.
-- [ ] Expired or invalid token flow redirects or fails gracefully.
-- [ ] Mid-game player disconnect behavior is acceptable.
-- [ ] Browser coverage is verified for the launch target browsers.
-- [ ] Mobile responsiveness is verified for the launch target devices.
-- [ ] Basic accessibility pass is complete:
-  - [ ] focus visibility
-  - [ ] keyboard navigation
-  - [ ] readable contrast
-  - [ ] clear status feedback
-- [ ] Copy and labels are consistent with the game terminology in the spec.
-
-## 13. Product And Business Readiness
-
-- [ ] A concise landing-page value proposition is present.
-- [ ] Terms, privacy, or any required legal pages are included if needed for public launch.
-- [ ] Support contact path exists.
-- [ ] Analytics plan is defined if launch metrics matter.
-- [ ] Success metrics for launch week are agreed:
-  - [ ] signups
-  - [ ] completed games
-  - [ ] average session length
-  - [ ] retention or replay rate
-
-## 14. Launch Day
-
-- [ ] Production environment variables are re-verified before deploy.
-- [ ] Final database migration is applied.
-- [ ] Smoke test passes in production after deployment.
-- [ ] Signup and login pass in production.
-- [ ] Game creation and room joining pass in production.
-- [ ] WebSocket game loop completes in production.
-- [ ] Leaderboard updates appear correctly in production.
-- [ ] Monitoring dashboards and logs are open during launch.
-- [ ] Rollback owner and decision criteria are agreed before release.
-
-## 15. Post-Launch
-
-- [ ] Review errors, disconnects, and failed sessions in the first 24 hours.
-- [ ] Review leaderboard integrity and duplicate-score anomalies.
-- [ ] Review cheat or spam patterns.
-- [ ] Gather first-user feedback on difficulty, pacing, and clarity.
-- [ ] Prioritize fixes for reconnects, balance, and UX friction.
-- [ ] Convert any deferred launch items into a tracked backlog.
-
-## Suggested Exit Criteria
-
-Use these as a practical minimum before calling the product live:
-
-- [ ] All launch-scope flows pass in production.
-- [ ] No blocker bugs remain in auth, matchmaking/lobby, gameplay, or results.
-- [ ] Database migrations and rollback path are verified.
-- [ ] Production secrets and CORS are correct.
-- [ ] WebSocket stability is acceptable under expected launch traffic.
-- [ ] At least one full multiplayer round is tested successfully in production.
+- [ ] `SECRET_KEY` and database credentials are rotated and stored securely.
+- [ ] Alembic migrations replace startup schema creation.
+- [ ] OTP or equivalent mobile verification is in place.
+- [ ] Persistent gameplay records back leaderboard and badge awards.
+- [ ] Shared rate limiting is in place.
+- [ ] WebSocket identity and multiplayer integrity are hardened.
+- [ ] At least one full end-to-end multiplayer round is verified outside the local fallback path.

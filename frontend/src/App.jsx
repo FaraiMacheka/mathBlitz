@@ -1,4 +1,6 @@
-import { Navigate, Route, Routes } from "react-router-dom";
+import { useEffect, useRef } from "react";
+import { Navigate, Route, Routes, useLocation, useNavigate } from "react-router-dom";
+import { Capacitor } from "@capacitor/core";
 import AppNav from "./components/AppNav";
 import GamePage from "./pages/Game";
 import LeaderboardPage from "./pages/Leaderboard";
@@ -9,10 +11,27 @@ import RegisterPage from "./pages/Register";
 import ResultsPage from "./pages/Results";
 import TermsPage from "./pages/Terms";
 
-export default function App() {
+function AppFrame() {
+  const location = useLocation();
+  const navigate = useNavigate();
+  const redirectedRef = useRef(false);
+  const isNative = Capacitor.isNativePlatform();
+  const hideNav = isNative && (location.pathname === "/" || location.pathname.startsWith("/game") || location.pathname.startsWith("/results"));
+
+  useEffect(() => {
+    if (!isNative || redirectedRef.current) {
+      return;
+    }
+
+    redirectedRef.current = true;
+    if (location.pathname !== "/" && !location.pathname.startsWith("/game")) {
+      navigate("/", { replace: true });
+    }
+  }, [isNative, location.pathname, navigate]);
+
   return (
     <>
-      <AppNav />
+      {!hideNav ? <AppNav /> : null}
       <Routes>
         <Route path="/" element={<GamePage />} />
         <Route path="/game" element={<GamePage />} />
@@ -28,4 +47,8 @@ export default function App() {
       </Routes>
     </>
   );
+}
+
+export default function App() {
+  return <AppFrame />;
 }

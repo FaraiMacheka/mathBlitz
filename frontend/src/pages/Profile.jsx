@@ -11,6 +11,8 @@ export default function ProfilePage() {
   const token = useAuthStore((state) => state.token);
   const myScore = useGameStore((state) => state.myScore);
   const myStreak = useGameStore((state) => state.myStreak);
+  const bestStreak = useGameStore((state) => state.bestStreak);
+  const incorrectCount = useGameStore((state) => state.incorrectCount);
   const currentQuestion = useGameStore((state) => state.currentQuestion);
   const secondsRemaining = useGameStore((state) => state.secondsRemaining);
   const [profile, setProfile] = useState(null);
@@ -59,29 +61,70 @@ export default function ProfilePage() {
   }, [isOwnProfile, token, username]);
 
   return (
-    <main className="page shell profile-page">
-      <section className="panel results-panel stack">
-        <p className="eyebrow">Profile</p>
-        <h1>{profile?.profile_picture_unlocked ? `${profile.profile_avatar || "👤"} ${username}` : username}</h1>
-        <p className="muted">
-          {isGuest && !routeUsername
-            ? "You are playing as a guest. Register or login to save your progress, unlock profile picture display, and earn weekly champion badges."
-            : isOwnProfile
-              ? "This view combines your saved profile data with your current game state and leaderboard rewards."
-              : "Public profile view for a Math Blitz player."}
-        </p>
+    <main className="page profile-shell">
+      <section className="hero-panel panel profile-hero">
+        <div className="hero-copy">
+          <p className="eyebrow">Profile</p>
+          <h1>{profile?.profile_picture_unlocked ? `${profile.profile_avatar || "👤"} ${username}` : username}</h1>
+          <p className="muted hero-text">
+            {isGuest && !routeUsername
+              ? "You are playing as a guest. Register or login to save your progress, unlock profile picture display, and earn weekly champion badges."
+              : isOwnProfile
+                ? "Your profile blends live session momentum with saved progress, badge incentives, and public reputation."
+                : "Public player card for a Math Blitz competitor."}
+          </p>
+          <div className="hero-badges">
+            <span className="hero-chip">XP and level tracking</span>
+            <span className="hero-chip">Champion badge progression</span>
+            <span className="hero-chip">Recent game history</span>
+          </div>
+        </div>
+        <div className="hero-stats">
+          <div className="hero-stat">
+            <span>Level</span>
+            <strong>{profile?.level ?? (isGuest ? "Guest" : "-")}</strong>
+          </div>
+          <div className="hero-stat">
+            <span>XP</span>
+            <strong>{profile?.xp ?? 0}</strong>
+          </div>
+          <div className="hero-stat">
+            <span>Games Played</span>
+            <strong>{profile?.total_games ?? 0}</strong>
+          </div>
+          <div className="hero-stat">
+            <span>Accuracy</span>
+            <strong>{profile?.average_accuracy ? `${Math.round(profile.average_accuracy * 100)}%` : "-"}</strong>
+          </div>
+        </div>
+      </section>
+
+      <section className="results-panel stack profile-content">
         {error ? <p className="muted">Unable to load profile details: {error}</p> : null}
-        <div className="results-grid">
-          <section className="card stat-card">
+        <div className="results-grid profile-summary-grid">
+          <section className="card stat-card profile-summary-card">
             <p className="eyebrow">Current Score</p>
             <strong className="stat-value">{myScore}</strong>
+            <p className="muted">Your live round total.</p>
           </section>
-          <section className="card stat-card">
+          <section className="card stat-card profile-summary-card">
             <p className="eyebrow">Current Streak</p>
             <strong className="stat-value">{myStreak}</strong>
+            <p className="muted">Momentum in the current session.</p>
+          </section>
+          <section className="card stat-card profile-summary-card">
+            <p className="eyebrow">Best Session Streak</p>
+            <strong>{bestStreak}</strong>
+            <p className="muted">Longest uninterrupted run in this session.</p>
+          </section>
+          <section className="card stat-card profile-summary-card">
+            <p className="eyebrow">Incorrect Answers</p>
+            <strong>{incorrectCount}</strong>
+            <p className="muted">Misses from the current session.</p>
           </section>
         </div>
-        <div className="results-grid">
+
+        <div className="results-grid profile-feature-grid">
           <section className="card">
             <p className="eyebrow">Live Session</p>
             <p className="muted">Question: {currentQuestion?.question || "Waiting for round"}</p>
@@ -89,25 +132,30 @@ export default function ProfilePage() {
           </section>
           <section className="card">
             <p className="eyebrow">Saved Profile</p>
-            <p className="muted">Level: {profile?.level ?? (isGuest ? "Guest" : "-")}</p>
-            <p className="muted">XP: {profile?.xp ?? 0}</p>
-            <p className="muted">Games played: {profile?.total_games ?? 0}</p>
-            <p className="muted">Average accuracy: {profile?.average_accuracy ? `${Math.round(profile.average_accuracy * 100)}%` : "-"}</p>
             <p className="muted">Profile picture: {profile?.profile_picture_unlocked ? "Unlocked" : "Top 25 required"}</p>
+            <p className="muted">Weekly #1 streak: {profile?.number_one_weeks ?? 0} weeks</p>
+            <p className="muted">Next goal: {profile?.next_badge_goal || "Keep playing to unlock the next reward."}</p>
           </section>
         </div>
-        <section className="card stack incentive-card">
-          <p className="eyebrow">Champion Incentives</p>
-          <p className="muted">Top 25 players unlock a visible profile picture on the leaderboard.</p>
-          <p className="muted">Hold the #1 position for consecutive weeks to unlock evolving champion medals.</p>
-          <div className="badge-row">
-            <span className={`badge-chip${profile?.profile_picture_unlocked ? " badge-unlocked" : ""}`}>
-              {profile?.profile_picture_unlocked ? "Avatar display unlocked" : "Avatar locked"}
-            </span>
-            <span className="badge-chip">#1 streak: {profile?.number_one_weeks ?? 0} weeks</span>
-          </div>
-          {profile?.next_badge_goal ? <p className="muted">Next badge goal: {profile.next_badge_goal}</p> : null}
-        </section>
+
+        <div className="results-grid profile-feature-grid">
+          <section className="card stack incentive-card">
+            <p className="eyebrow">Champion Incentives</p>
+            <p className="muted">Top 25 players unlock a visible profile picture on the leaderboard.</p>
+            <p className="muted">Hold the #1 position for consecutive weeks to unlock evolving champion medals.</p>
+            <div className="badge-row">
+              <span className={`badge-chip${profile?.profile_picture_unlocked ? " badge-unlocked" : ""}`}>
+                {profile?.profile_picture_unlocked ? "Avatar display unlocked" : "Avatar locked"}
+              </span>
+              <span className="badge-chip">#1 streak: {profile?.number_one_weeks ?? 0} weeks</span>
+            </div>
+          </section>
+          <section className="card spotlight-card">
+            <p className="eyebrow">Public Reputation</p>
+            <p className="muted">The fastest players build a recognizable public identity. Consistency, not just one hot round, is what keeps a badge alive.</p>
+          </section>
+        </div>
+
         <section className="card">
           <p className="eyebrow">Badges</p>
           <div className="badge-row">
@@ -119,15 +167,24 @@ export default function ProfilePage() {
             ))}
           </div>
         </section>
+
         <section className="card">
-          <p className="eyebrow">Recent Games</p>
-          <div className="score-list">
+          <div className="board-header-row">
+            <div>
+              <p className="eyebrow">Recent Games</p>
+              <h2>Saved match history</h2>
+            </div>
+            {isOwnProfile ? <span className="hero-chip">Private to you</span> : <span className="hero-chip">Public profile view</span>}
+          </div>
+          <div className="score-list leaderboard-list">
             {!isOwnProfile ? <p className="muted">Recent game history is only shown on your own signed-in profile.</p> : null}
             {isOwnProfile && history.length === 0 ? <p className="muted">No saved history yet.</p> : null}
             {history.map((item) => (
-              <div className="score-row" key={item.id}>
-                <span>#{item.rank}</span>
-                <span>{item.operation} / {item.difficulty}</span>
+              <div className="score-row leaderboard-row" key={item.id}>
+                <span className="rank-pill">#{item.rank}</span>
+                <span>
+                  {item.operation} / {item.difficulty}
+                </span>
                 <strong>{item.score}</strong>
               </div>
             ))}

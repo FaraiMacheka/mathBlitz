@@ -1,7 +1,9 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { registerUser } from "../lib/api";
 import { useAuthStore } from "../store/authStore";
+
+const REGISTER_DRAFT_KEY = "mathblitz-register-draft";
 
 function normalizeMobileNumber(value) {
   const digits = value.replace(/\D/g, "");
@@ -30,17 +32,65 @@ function evaluatePassword(password) {
   return { rules, score, label };
 }
 
+function loadDraft() {
+  if (typeof window === "undefined") {
+    return null;
+  }
+
+  try {
+    const raw = window.sessionStorage.getItem(REGISTER_DRAFT_KEY);
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+}
+
+function saveDraft(draft) {
+  if (typeof window === "undefined") {
+    return;
+  }
+
+  try {
+    window.sessionStorage.setItem(REGISTER_DRAFT_KEY, JSON.stringify(draft));
+  } catch {
+    // ignore temporary storage failures
+  }
+}
+
+function clearDraft() {
+  if (typeof window === "undefined") {
+    return;
+  }
+
+  try {
+    window.sessionStorage.removeItem(REGISTER_DRAFT_KEY);
+  } catch {
+    // ignore temporary storage failures
+  }
+}
+
 export default function RegisterPage() {
   const navigate = useNavigate();
   const setAuth = useAuthStore((state) => state.setAuth);
-  const [username, setUsername] = useState("");
-  const [mobileNumber, setMobileNumber] = useState("");
-  const [password, setPassword] = useState("");
+  const initialDraft = loadDraft();
+  const [username, setUsername] = useState(initialDraft?.username || "");
+  const [mobileNumber, setMobileNumber] = useState(initialDraft?.mobileNumber || "");
+  const [password, setPassword] = useState(initialDraft?.password || "");
   const [showPassword, setShowPassword] = useState(false);
-  const [acceptedTerms, setAcceptedTerms] = useState(false);
-  const [acceptedPrivacy, setAcceptedPrivacy] = useState(false);
+  const [acceptedTerms, setAcceptedTerms] = useState(Boolean(initialDraft?.acceptedTerms));
+  const [acceptedPrivacy, setAcceptedPrivacy] = useState(Boolean(initialDraft?.acceptedPrivacy));
   const [status, setStatus] = useState("Create an account to save your identity for leaderboards and hosted rooms.");
   const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    saveDraft({
+      username,
+      mobileNumber,
+      password,
+      acceptedTerms,
+      acceptedPrivacy,
+    });
+  }, [acceptedPrivacy, acceptedTerms, mobileNumber, password, username]);
 
   const passwordCheck = useMemo(() => evaluatePassword(password), [password]);
   const canSubmit =
@@ -68,6 +118,7 @@ export default function RegisterPage() {
         accepted_terms: acceptedTerms,
         accepted_privacy: acceptedPrivacy,
       });
+      clearDraft();
       setAuth({ token: auth.access_token, user: auth.user });
       setStatus(`Account created for ${auth.user.username}. Redirecting back to the game...`);
       window.setTimeout(() => navigate("/"), 600);

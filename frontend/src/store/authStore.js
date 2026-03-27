@@ -1,64 +1,72 @@
 import { create } from "zustand";
+import { SecureStoragePlugin } from "capacitor-secure-storage-plugin";
 
 const STORAGE_KEY = "mathblitz-auth";
+const emptySnapshot = { token: null, user: null, isGuest: true };
+let cachedSnapshot = { ...emptySnapshot };
 
-function loadStoredAuth() {
-  if (typeof window === "undefined") {
-    return { token: null, user: null, isGuest: true };
-  }
+function normalizeSnapshot(value) {
+  return {
+    token: value?.token || null,
+    user: value?.user || null,
+    isGuest: value?.user ? Boolean(value?.isGuest) : true,
+  };
+}
 
+async function readSnapshot() {
   try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
-    if (!raw) {
-      return { token: null, user: null, isGuest: true };
-    }
-
-    const parsed = JSON.parse(raw);
-    return {
-      token: parsed.token || null,
-      user: parsed.user || null,
-      isGuest: parsed.user ? Boolean(parsed.isGuest) : true,
-    };
+    const result = await SecureStoragePlugin.get({ key: STORAGE_KEY });
+    return normalizeSnapshot(JSON.parse(result.value));
   } catch {
-    return { token: null, user: null, isGuest: true };
+    return { ...emptySnapshot };
   }
 }
 
-function persistAuth(snapshot) {
-  if (typeof window === "undefined") {
-    return;
-  }
-
+async function writeSnapshot(snapshot) {
   try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(snapshot));
+    await SecureStoragePlugin.set({ key: STORAGE_KEY, value: JSON.stringify(snapshot) });
   } catch {
-    // ignore storage failures in dev or privacy mode
+    // ignore storage failures during local dev or unsupported environments
   }
 }
 
-const initialState = loadStoredAuth();
+async function clearSnapshot() {
+  try {
+    await SecureStoragePlugin.remove({ key: STORAGE_KEY });
+  } catch {
+    // ignore storage failures during local dev or unsupported environments
+  }
+}
 
 export function getStoredAuthToken() {
-  return loadStoredAuth().token;
+  return cachedSnapshot.token;
+}
+
+export async function hydrateAuthStore() {
+  const snapshot = await readSnapshot();
+  cachedSnapshot = snapshot;
+  useAuthStore.setState({ ...snapshot, hydrated: true });
+  return snapshot;
 }
 
 export const useAuthStore = create((set) => ({
-  token: initialState.token,
-  user: initialState.user,
-  isGuest: initialState.isGuest,
+  ...emptySnapshot,
+  hydrated: false,
   setAuth: ({ token, user }) => {
-    const nextState = { token, user, isGuest: false };
-    persistAuth(nextState);
+    const nextState = { token, user, isGuest: false, hydrated: true };
+    cachedSnapshot = normalizeSnapshot(nextState);
+    void writeSnapshot(cachedSnapshot);
     set(nextState);
   },
   setGuest: (user) => {
-    const nextState = { token: null, user, isGuest: true };
-    persistAuth(nextState);
+    const nextState = { token: null, user, isGuest: true, hydrated: true };
+    cachedSnapshot = normalizeSnapshot(nextState);
+    void writeSnapshot(cachedSnapshot);
     set(nextState);
   },
   logout: () => {
-    const nextState = { token: null, user: null, isGuest: true };
-    persistAuth(nextState);
-    set(nextState);
+    cachedSnapshot = { ...emptySnapshot };
+    void clearSnapshot();
+    set({ ...emptySnapshot, hydrated: true });
   },
 }));

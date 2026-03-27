@@ -1,0 +1,9 @@
+{
+  "appId": "com.mathblitz.app",
+  "appName": "Math Blitz",
+  "webDir": "dist",
+  "bundledWebRuntime": false,
+  "server": {
+    "androidScheme": "https"
+  }
+}
