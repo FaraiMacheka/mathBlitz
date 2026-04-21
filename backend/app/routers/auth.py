@@ -2,6 +2,7 @@ from collections import defaultdict, deque
 from time import time
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
+from pydantic import BaseModel, Field
 from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -11,6 +12,19 @@ from app.utils.security import create_access_token, get_current_user, hash_passw
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 RATE_LIMITS: dict[str, deque] = defaultdict(deque)
+
+
+class RegisterRequest(BaseModel):
+    username: str = Field(min_length=3, max_length=50)
+    mobile_number: str = Field(min_length=9, max_length=20)
+    password: str = Field(min_length=8, max_length=128)
+    accepted_terms: bool
+    accepted_privacy: bool
+
+
+class LoginRequest(BaseModel):
+    mobile_number: str = Field(min_length=9, max_length=20)
+    password: str = Field(min_length=1, max_length=128)
 
 
 def normalize_mobile_number(value: str) -> str:
@@ -63,15 +77,15 @@ def serialize_user(user: User) -> dict:
 
 
 @router.post("/register")
-async def register(payload: dict, request: Request, db: AsyncSession = Depends(get_db)) -> dict:
+async def register(payload: RegisterRequest, request: Request, db: AsyncSession = Depends(get_db)) -> dict:
     request_host = request.client.host if request.client else "unknown"
     enforce_rate_limit(f"register:{request_host}", limit=5, window_seconds=60)
 
-    username = (payload.get("username") or "").strip()
-    mobile_number = normalize_mobile_number(payload.get("mobile_number", ""))
-    password = payload.get("password", "")
-    accepted_terms = bool(payload.get("accepted_terms"))
-    accepted_privacy = bool(payload.get("accepted_privacy"))
+    username = payload.username.strip()
+    mobile_number = normalize_mobile_number(payload.mobile_number)
+    password = payload.password
+    accepted_terms = payload.accepted_terms
+    accepted_privacy = payload.accepted_privacy
 
     if len(username) < 3:
         raise HTTPException(status_code=400, detail="Username must be at least 3 characters")
@@ -114,9 +128,9 @@ async def register(payload: dict, request: Request, db: AsyncSession = Depends(g
 
 
 @router.post("/login")
-async def login(payload: dict, request: Request, db: AsyncSession = Depends(get_db)) -> dict:
-    mobile_number = normalize_mobile_number(payload.get("mobile_number", ""))
-    password = payload.get("password", "")
+async def login(payload: LoginRequest, request: Request, db: AsyncSession = Depends(get_db)) -> dict:
+    mobile_number = normalize_mobile_number(payload.mobile_number)
+    password = payload.password
     request_host = request.client.host if request.client else "unknown"
     enforce_rate_limit(f"login:{mobile_number}:{request_host}", limit=5, window_seconds=60)
 

@@ -2,10 +2,13 @@ import asyncio
 import json
 import random
 import string
+import time
+from collections import deque
 
 from fastapi import WebSocket, WebSocketDisconnect, status
 
-from app.utils.security import decode_access_token
+from app.config import get_settings
+from app.services.game_persistence import persist_authenticated_result
 from app.services.game_engine import (
     ROOMS,
     activate_game,
@@ -17,8 +20,12 @@ from app.services.game_engine import (
     submit_answer,
     tick_timer,
 )
+from app.utils.security import decode_access_token
 
+settings = get_settings()
 ROOM_CONNECTIONS: dict[str, list[WebSocket]] = {}
+ANSWER_RATE_WINDOW_SECONDS = 1.0
+ANSWER_RATE_LIMIT = 10
 
 
 def generate_room_code(length: int = 8) -> str:
@@ -61,12 +68,18 @@ async def run_countdown_and_timer(room_code: str) -> None:
         await broadcast(room_code, {"type": "timer_tick", "payload": {"seconds_remaining": remaining}})
 
     result = finalize_game(room_code)
+    result = await persist_authenticated_result(result, get_room(room_code))
+    get_room(room_code)["result_snapshot"] = result
     await broadcast(room_code, {"type": "game_over", "payload": result})
 
 
 async def handle_game_socket(room_code: str, websocket: WebSocket) -> None:
     print(f"[ws] incoming room={room_code} client={websocket.client}")
     token = websocket.query_params.get("token")
+    if not token and settings.require_websocket_auth:
+        print(f"[ws] auth required but no token room={room_code}")
+        await websocket.close(code=status.WS_1008_POLICY_VIOLATION)
+        return
     if token:
         try:
             decode_access_token(token)
@@ -80,6 +93,7 @@ async def handle_game_socket(room_code: str, websocket: WebSocket) -> None:
     ROOM_CONNECTIONS.setdefault(room_code, []).append(websocket)
     session = get_room(room_code)
     await websocket.send_json({"type": "room_state", "payload": public_room(session)})
+    answer_submissions: deque[float] = deque()
 
     try:
         while True:
@@ -100,7 +114,19 @@ async def handle_game_socket(room_code: str, websocket: WebSocket) -> None:
                 session = get_room(room_code)
                 if session["status"] != "active":
                     continue
-                result = submit_answer(room_code, int(message.get("answer", 0)))
+                now = time.monotonic()
+                while answer_submissions and answer_submissions[0] <= now - ANSWER_RATE_WINDOW_SECONDS:
+                    answer_submissions.popleft()
+                if len(answer_submissions) >= ANSWER_RATE_LIMIT:
+                    await websocket.send_json({"type": "answer_result", "payload": {"correct": False, "error": "rate_limited"}})
+                    continue
+                answer_submissions.append(now)
+                try:
+                    submitted_answer = int(message.get("answer", 0))
+                except (TypeError, ValueError):
+                    await websocket.send_json({"type": "answer_result", "payload": {"correct": False, "error": "invalid_answer"}})
+                    continue
+                result = submit_answer(room_code, submitted_answer)
                 await websocket.send_json({"type": "answer_result", "payload": result})
                 await broadcast(room_code, {"type": "score_update", "payload": {"players": result["players"]}})
     except WebSocketDisconnect:

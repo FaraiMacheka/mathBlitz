@@ -13,6 +13,53 @@ This checklist is based on the documented product scope for Math Blitz v1.0.0:
 - PostgreSQL 15 database
 - JWT auth, bcrypt, leaderboards, XP, and profiles
 
+## Current Readiness Snapshot
+
+Based on the current repository state in `frontend/` and `backend/`, Math Blitz is **not ready for a public market launch yet**. It is closer to an internal demo or controlled pilot.
+
+### Current launch recommendation
+
+- `No-Go` for public launch
+- `Go` for internal demo
+- `Go` for closed alpha with friendly testers if expectations are managed
+
+### Highest-priority blockers in the current codebase
+
+- [ ] Real multiplayer state is still held in memory inside `backend/app/services/game_engine.py`, so rooms and active sessions are lost on restart.
+- [ ] Completed game results are not persisted back to PostgreSQL for real leaderboard, XP, badge, or history updates.
+- [ ] Backend startup still auto-creates tables and seeds demo users in `backend/app/main.py`, which is not production-safe behavior.
+- [ ] There are no visible automated test suites for critical auth, gameplay, results, or leaderboard flows.
+- [ ] WebSocket gameplay does not yet model robust production player/session handling for reconnects, disconnect recovery, and multi-instance hosting.
+- [ ] Frontend build/test verification is not yet part of a repeatable CI release gate.
+
+### Recommended path before public release
+
+1. Replace in-memory match/session handling with persisted or shared realtime state.
+2. Persist completed rounds, player outcomes, XP changes, leaderboard updates, and score history.
+3. Add backend and frontend automated tests for launch-critical flows.
+4. Separate local seed/bootstrap behavior from production startup.
+5. Add production observability, abuse monitoring, and deployment runbooks.
+6. Run staged QA for guest play, registered play, results, reconnects, and invalid-room flows.
+
+### Suggested release stages
+
+#### Stage 1: Internal demo
+
+- [ ] Team can register, login, create a room, complete a round, and view results manually.
+- [ ] Known prototype limitations are documented and accepted.
+
+#### Stage 2: Closed alpha
+
+- [ ] Persistent game outcomes and leaderboard updates are implemented.
+- [ ] Basic automated tests cover auth, gameplay, and results.
+- [ ] Production-like staging environment is available.
+
+#### Stage 3: Public launch
+
+- [ ] All blocker items above are closed.
+- [ ] Operational monitoring, rollback, and support paths are in place.
+- [ ] Launch-day smoke tests pass in production.
+
 ## 1. Scope Freeze
 
 - [ ] Confirm the launch scope matches the spec and mockup.

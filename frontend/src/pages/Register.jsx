@@ -17,6 +17,10 @@ function normalizeMobileNumber(value) {
   return value;
 }
 
+function isValidSouthAfricanMobileNumber(value) {
+  return /^\+27\d{9}$/.test(normalizeMobileNumber(value));
+}
+
 function evaluatePassword(password) {
   const rules = {
     length: password.length >= 8,
@@ -45,7 +49,7 @@ export default function RegisterPage() {
   const passwordCheck = useMemo(() => evaluatePassword(password), [password]);
   const canSubmit =
     username.trim().length >= 3 &&
-    normalizeMobileNumber(mobileNumber).startsWith("+27") &&
+    isValidSouthAfricanMobileNumber(mobileNumber) &&
     passwordCheck.score === 5 &&
     acceptedTerms &&
     acceptedPrivacy;
@@ -94,7 +98,10 @@ export default function RegisterPage() {
             inputMode="tel"
             required
           />
-          <div className="muted">Normalized: {normalizeMobileNumber(mobileNumber || "0712345678")}</div>
+          <div className="muted">
+            Normalized: {normalizeMobileNumber(mobileNumber || "0712345678")}
+            {mobileNumber && !isValidSouthAfricanMobileNumber(mobileNumber) ? " • Enter a valid South African mobile number" : ""}
+          </div>
           <div className="password-row">
             <input
               value={password}

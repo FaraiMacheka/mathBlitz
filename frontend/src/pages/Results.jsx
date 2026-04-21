@@ -1,9 +1,11 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { getSessionResult } from "../lib/api";
+import { useGameStore } from "../store/gameStore";
 
 export default function ResultsPage() {
   const { id } = useParams();
+  const lastResult = useGameStore((state) => state.lastResult);
   const [result, setResult] = useState(null);
   const [error, setError] = useState("");
 
@@ -11,6 +13,12 @@ export default function ResultsPage() {
     let ignore = false;
 
     async function loadResult() {
+      if (lastResult && lastResult.session_id === id) {
+        setResult(lastResult);
+        setError("");
+        return;
+      }
+
       try {
         const data = await getSessionResult(id);
         if (!ignore) {
@@ -27,7 +35,7 @@ export default function ResultsPage() {
     return () => {
       ignore = true;
     };
-  }, [id]);
+  }, [id, lastResult]);
 
   if (error) {
     return (
@@ -57,7 +65,7 @@ export default function ResultsPage() {
       <section className="panel results-panel">
         <p className="eyebrow">Results</p>
         <h1>Time's Up</h1>
-        <p className="muted">Room {result.room_code}</p>
+        <p className="muted">Room {result.room_code}{result.isOffline ? " • Offline practice" : ""}</p>
         <div className="results-grid">
           <section className="card">
             <p className="eyebrow">Your Score</p>

@@ -12,7 +12,7 @@ export default function AnswerInput({ answer, onAnswerChange, onSubmit, onSkip, 
         placeholder="Type your answer"
         value={answer}
         onChange={(event) => onAnswerChange(event.target.value)}
-        disabled={false}
+        disabled={disabled}
       />
       <div className="answer-actions">
         <button className="button" type="submit" disabled={disabled}>

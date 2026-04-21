@@ -65,6 +65,7 @@ export default function GamePage() {
   const countdown = useGameStore((state) => state.countdown);
   const setSession = useGameStore((state) => state.setSession);
   const setQuestion = useGameStore((state) => state.setQuestion);
+  const setResult = useGameStore((state) => state.setResult);
   const updateScores = useGameStore((state) => state.updateScores);
   const tickTimer = useGameStore((state) => state.tickTimer);
   const [answer, setAnswer] = useState("");
@@ -77,6 +78,8 @@ export default function GamePage() {
   const bootstrappedRef = useRef(false);
   const offlineAnswerRef = useRef(null);
   const offlineQuestionNumRef = useRef(0);
+  const offlineCorrectCountRef = useRef(0);
+  const offlineBestStreakRef = useRef(0);
 
   const nextOfflineQuestion = useCallback(() => {
     const generated = generateLocalQuestion(selectedOperation, selectedDifficulty);
@@ -92,6 +95,7 @@ export default function GamePage() {
 
   const startConfiguredRound = useCallback(async () => {
     setCreatingRound(true);
+    setResult(null);
     try {
       const session = await createGame({ mode: "multiplayer", operation: selectedOperation, difficulty: selectedDifficulty });
       navigate(`/game/${session.room_code}`, { replace: true });
@@ -110,6 +114,7 @@ export default function GamePage() {
         if (!user) {
           setGuest({ username: `Guest${Math.floor(Math.random() * 900 + 100)}`, email: null });
         }
+        setResult(null);
 
         if (!roomCode) {
           if (bootstrappedRef.current) {
@@ -135,7 +140,7 @@ export default function GamePage() {
           status: session.status || "lobby",
           players: session.players || [],
           currentQuestion: session.current_question || null,
-          secondsRemaining: session.seconds_remaining || session.duration_seconds || 60,
+          secondsRemaining: session.seconds_remaining ?? session.duration_seconds ?? 60,
         });
         setStatus("Match ready. Connecting live updates...");
       } catch (error) {
@@ -166,7 +171,7 @@ export default function GamePage() {
           status: message.payload.status || "lobby",
           players: message.payload.players || [],
           currentQuestion: message.payload.current_question || null,
-          secondsRemaining: message.payload.seconds_remaining || 60,
+          secondsRemaining: message.payload.seconds_remaining ?? 60,
           countdown: null,
         });
         return;
@@ -238,6 +243,8 @@ export default function GamePage() {
       setOfflineMode(true);
       setSession({ status: "active", countdown: null, secondsRemaining: 60, myScore: 0, myStreak: 0, myMultiplier: 1 });
       offlineQuestionNumRef.current = 0;
+      offlineCorrectCountRef.current = 0;
+      offlineBestStreakRef.current = 0;
       nextOfflineQuestion();
       setStatus("Live connection unavailable. Running in local practice mode.");
     }, 2000);
@@ -261,8 +268,29 @@ export default function GamePage() {
     if (!offlineMode || secondsRemaining !== 0) {
       return;
     }
+    setResult({
+      session_id: sessionId || "offline-session",
+      room_code: roomCode || roomCodeState || "OFFLINE",
+      final_rankings: [
+        {
+          rank: 1,
+          username: user?.username || "Guest",
+          score: myScore,
+          answered: offlineCorrectCountRef.current,
+          streak: offlineBestStreakRef.current,
+          is_me: true,
+        },
+      ],
+      stats: {
+        score: myScore,
+        correct: offlineCorrectCountRef.current,
+        best_streak: offlineBestStreakRef.current,
+        xp_earned: offlineCorrectCountRef.current * 2,
+      },
+      isOffline: true,
+    });
     navigate(`/results/${sessionId || "offline-session"}`);
-  }, [navigate, offlineMode, secondsRemaining, sessionId]);
+  }, [myScore, navigate, offlineMode, roomCode, roomCodeState, secondsRemaining, sessionId, setResult, user?.username]);
 
   const controlsEnabled = Boolean(roomCode || roomCodeState || offlineMode);
 
@@ -276,8 +304,12 @@ export default function GamePage() {
       const numericAnswer = Number(answer);
       const correct = numericAnswer === offlineAnswerRef.current;
       const nextStreak = correct ? myStreak + 1 : 0;
+      offlineBestStreakRef.current = Math.max(offlineBestStreakRef.current, nextStreak);
       const multiplier = nextStreak >= 20 ? 3 : nextStreak >= 10 ? 2 : nextStreak >= 5 ? 1.5 : 1;
       const points = correct ? 10 * multiplier : 0;
+      if (correct) {
+        offlineCorrectCountRef.current += 1;
+      }
       setSession({
         myScore: myScore + points,
         myStreak: nextStreak,

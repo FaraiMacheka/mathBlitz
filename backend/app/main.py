@@ -1,3 +1,4 @@
+from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
 from hmac import compare_digest
 from urllib.parse import quote_plus
@@ -20,7 +21,19 @@ DOCS_LOGIN_PATH = "/docs/login"
 DOCS_HOME_PATH = "/docs"
 OPENAPI_PATH = "/openapi.json"
 
-app = FastAPI(title=settings.app_name, docs_url=None, redoc_url=None, openapi_url=None)
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    if settings.is_production and settings.seed_on_startup:
+        raise RuntimeError("SEED_ON_STARTUP must be disabled when APP_ENV is production")
+    if settings.auto_create_tables:
+        await create_tables()
+    if settings.seed_on_startup:
+        await seed_database()
+    yield
+
+
+app = FastAPI(title=settings.app_name, docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,
@@ -161,12 +174,6 @@ def _get_docs_login_html(message: str = "") -> str:
 </body>
 </html>
 """
-
-
-@app.on_event("startup")
-async def startup_event() -> None:
-    await create_tables()
-    await seed_database()
 
 
 app.include_router(auth.router, prefix=settings.api_prefix)
