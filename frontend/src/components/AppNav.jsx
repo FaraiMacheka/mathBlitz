@@ -15,7 +15,7 @@ export default function AppNav() {
           Math Blitz
         </NavLink>
         <div className="nav-links">
-          <NavLink className={({ isActive }) => `nav-link${isActive ? " active" : ""}`} to="/">
+          <NavLink className={({ isActive }) => `nav-link${isActive ? " active" : ""}`} to="/play">
             Game
           </NavLink>
           <NavLink className={({ isActive }) => `nav-link${isActive ? " active" : ""}`} to="/leaderboard">

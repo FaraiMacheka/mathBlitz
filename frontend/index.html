@@ -1,12 +1,159 @@
 <!doctype html>
-<html lang="en">
+<html lang="en-ZA">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Math Blitz</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#0a0b12" />
+
+    <!-- Primary SEO -->
+    <title>Math Blitz — Live 1v1 Mental Math Battles | Free Online Math Game</title>
+    <meta
+      name="description"
+      content="Math Blitz is a free, browser-based live 1v1 mental math game. 60-second rounds, streak multipliers up to 3×, daily leaderboards. Built for South African players. No download, no signup."
+    />
+    <meta
+      name="keywords"
+      content="math blitz, math game, mental math, multiplayer math game, math game south africa, 1v1 math, speed math, mental arithmetic, online math game, free math game, times tables game"
+    />
+    <meta name="robots" content="index, follow, max-image-preview:large" />
+    <meta name="author" content="Math Blitz" />
+    <link rel="canonical" href="https://mathblitz.dev/" />
+
+    <!-- Open Graph -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Math Blitz" />
+    <meta property="og:title" content="Math Blitz — Live 1v1 Mental Math Battles" />
+    <meta
+      property="og:description"
+      content="60-second mental math battles in your browser. Streak multipliers, daily leaderboards, head-to-head rooms. Built for South African players. Free, no signup."
+    />
+    <meta property="og:url" content="https://mathblitz.dev/" />
+    <meta property="og:locale" content="en_ZA" />
+    <meta property="og:image" content="https://mathblitz.dev/og-cover.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Math Blitz — live 1v1 mental math battles" />
+
+    <!-- Twitter -->
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Math Blitz — Live 1v1 Mental Math Battles" />
+    <meta
+      name="twitter:description"
+      content="60-second mental math battles in your browser. Streak multipliers up to 3×, daily leaderboards. Free, no signup."
+    />
+    <meta name="twitter:image" content="https://mathblitz.dev/og-cover.png" />
+
+    <!-- Structured data: WebSite -->
+    <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "WebSite",
+      "name": "Math Blitz",
+      "url": "https://mathblitz.dev/",
+      "description": "Free, browser-based live 1v1 mental math game with streak-based scoring and daily leaderboards. Built for South African players.",
+      "inLanguage": "en-ZA",
+      "potentialAction": {
+        "@type": "SearchAction",
+        "target": "https://mathblitz.dev/leaderboard?q={search_term_string}",
+        "query-input": "required name=search_term_string"
+      }
+    }
+    </script>
+
+    <!-- Structured data: SoftwareApplication / Game -->
+    <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "WebApplication",
+      "name": "Math Blitz",
+      "applicationCategory": "GameApplication",
+      "applicationSubCategory": "Educational",
+      "operatingSystem": "Any (web browser)",
+      "url": "https://mathblitz.dev/",
+      "description": "Live 1v1 mental math battles in 60-second rounds with streak multipliers and daily leaderboards.",
+      "offers": {
+        "@type": "Offer",
+        "price": "0",
+        "priceCurrency": "ZAR"
+      },
+      "inLanguage": "en-ZA",
+      "isAccessibleForFree": true
+    }
+    </script>
+
+    <!-- Structured data: FAQ -->
+    <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "FAQPage",
+      "mainEntity": [
+        {
+          "@type": "Question",
+          "name": "Is Math Blitz free to play?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Yes. Math Blitz is free, browser-based, and you do not need to download an app. Guests can play unlimited rounds without an account."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Do I need to register or sign up?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "No. Hit Play, choose a display name, and you are in a room. Registration is optional and only needed if you want a saved profile, persistent XP, and a permanent leaderboard spot."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "What devices does Math Blitz work on?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Any modern browser on phone, tablet or laptop. The interface is built mobile-first so it works well on a typical South African handset over 4G."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "How is the score calculated?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Each correct answer earns base points multiplied by your current streak tier. Streaks of 5+ push to 1.5×, 10+ to 2.0×, and 20+ to 3.0×. A wrong answer drops the streak to zero. The winner of a round also earns 50 bonus XP."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Can I play head-to-head with a friend?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Yes. Create a room and share the room code — anyone with the link can join, guest or registered."
+          }
+        }
+      ]
+    }
+    </script>
+
     <script type="module" src="/src/main.jsx"></script>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <!-- Static fallback content for non-JS crawlers, social previews and faster first paint.
+           React hydrates over this on mount. Keep keyword-rich and accurate to the live UI. -->
+      <div style="padding:48px 24px;max-width:880px;margin:0 auto;font-family:'Segoe UI',sans-serif;color:#eef2ff;background:#0a0b12;min-height:100vh;">
+        <p style="text-transform:uppercase;letter-spacing:.14em;color:#f6c445;font-size:12px;margin:0 0 12px;">Live multiplayer · Free · No download</p>
+        <h1 style="font-size:clamp(36px,6vw,64px);line-height:1.05;margin:0 0 18px;">
+          Math Blitz — Live 1v1 Mental Math Battles
+        </h1>
+        <p style="color:#9aa7c7;font-size:18px;max-width:640px;margin:0 0 24px;">
+          60-second rounds of head-to-head mental math, built for South African players.
+          Streak multipliers up to 3×, daily and all-time leaderboards. No download, no signup.
+        </p>
+        <p>
+          <a href="/play" style="display:inline-block;padding:14px 22px;border-radius:999px;background:#f6c445;color:#1b1404;font-weight:700;text-decoration:none;margin-right:12px;">Play Now</a>
+          <a href="/leaderboard" style="display:inline-block;padding:14px 22px;border-radius:999px;border:1px solid #2a3451;color:#eef2ff;text-decoration:none;">View Leaderboard</a>
+        </p>
+        <noscript>
+          <p style="margin-top:24px;color:#ffb347;">JavaScript is required to play Math Blitz. Please enable it to start a match.</p>
+        </noscript>
+      </div>
+    </div>
   </body>
 </html>

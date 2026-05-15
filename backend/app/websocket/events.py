@@ -1,13 +1,14 @@
 import asyncio
 import json
-import random
-import string
+import logging
 import time
+import uuid
 from collections import deque
 
 from fastapi import WebSocket, WebSocketDisconnect, status
 
 from app.config import get_settings
+from app.logging_config import audit
 from app.services.game_persistence import persist_authenticated_result
 from app.services.game_engine import (
     ROOMS,
@@ -20,17 +21,26 @@ from app.services.game_engine import (
     submit_answer,
     tick_timer,
 )
+from app.utils.room_codes import random_room_code
 from app.utils.security import decode_access_token
 
 settings = get_settings()
+log = logging.getLogger("app.ws")
 ROOM_CONNECTIONS: dict[str, list[WebSocket]] = {}
 ANSWER_RATE_WINDOW_SECONDS = 1.0
 ANSWER_RATE_LIMIT = 10
+ROOM_CODE_MAX_ATTEMPTS = 8
 
 
-def generate_room_code(length: int = 8) -> str:
-    alphabet = string.ascii_uppercase + string.digits
-    return "".join(random.choice(alphabet) for _ in range(length))
+def generate_room_code() -> str:
+    """Return a memorable `{adj}{noun}-{nn}` code that isn't already in use."""
+    for _ in range(ROOM_CODE_MAX_ATTEMPTS):
+        code = random_room_code()
+        if code not in ROOMS:
+            return code
+    # Pathological collision (the word/number space is exhausted in-process);
+    # fall back to a uniquified variant so create_room never deadlocks.
+    return f"{random_room_code()}-{uuid.uuid4().hex[:4]}"
 
 
 async def broadcast(room_code: str, message: dict) -> None:
@@ -41,7 +51,7 @@ async def broadcast(room_code: str, message: dict) -> None:
             await socket.send_json(message)
             living.append(socket)
         except Exception as exc:
-            print(f"[ws] broadcast failure room={room_code}: {exc}")
+            audit(log, "ws.broadcast.failure", room=room_code, error=str(exc))
             continue
     ROOM_CONNECTIONS[room_code] = living
 
@@ -73,34 +83,59 @@ async def run_countdown_and_timer(room_code: str) -> None:
     await broadcast(room_code, {"type": "game_over", "payload": result})
 
 
+def _room_owner_id(session: dict) -> str | None:
+    me = next((player for player in session.get("players", []) if player.get("is_me")), None)
+    return (me or {}).get("user_id")
+
+
 async def handle_game_socket(room_code: str, websocket: WebSocket) -> None:
-    print(f"[ws] incoming room={room_code} client={websocket.client}")
+    client_ip = websocket.client.host if websocket.client else "unknown"
     token = websocket.query_params.get("token")
+    ws_user_id: str | None = None
+
     if not token and settings.require_websocket_auth:
-        print(f"[ws] auth required but no token room={room_code}")
+        audit(log, "ws.auth.missing_token", room=room_code, ip=client_ip)
         await websocket.close(code=status.WS_1008_POLICY_VIOLATION)
         return
     if token:
         try:
-            decode_access_token(token)
+            payload = decode_access_token(token)
+            ws_user_id = payload.get("sub")
         except Exception as exc:
-            print(f"[ws] auth failed room={room_code}: {exc}")
+            audit(log, "ws.auth.invalid_token", room=room_code, ip=client_ip, error=str(exc))
             await websocket.close(code=status.WS_1008_POLICY_VIOLATION)
             return
 
     await websocket.accept()
-    print(f"[ws] accepted room={room_code} client={websocket.client}")
+    audit(log, "ws.connect", room=room_code, ip=client_ip, user_id=ws_user_id)
     ROOM_CONNECTIONS.setdefault(room_code, []).append(websocket)
     session = get_room(room_code)
+    room_owner_id = _room_owner_id(session)
+    if room_owner_id and room_owner_id != ws_user_id:
+        audit(log, "ws.identity.mismatch", room=room_code, ip=client_ip,
+              ws_user_id=ws_user_id, room_owner_id=room_owner_id)
+        await websocket.send_json({"type": "error", "payload": {"code": "identity_mismatch",
+                                   "message": "This room belongs to another player."}})
+        await websocket.close(code=status.WS_1008_POLICY_VIOLATION)
+        return
+
     await websocket.send_json({"type": "room_state", "payload": public_room(session)})
     answer_submissions: deque[float] = deque()
 
     try:
         while True:
             raw_message = await websocket.receive_text()
-            print(f"[ws] recv room={room_code}: {raw_message}")
             message = json.loads(raw_message)
             event_type = message.get("type")
+
+            if event_type in {"player_ready", "request_next", "submit_answer"}:
+                current_owner = _room_owner_id(get_room(room_code))
+                if current_owner and current_owner != ws_user_id:
+                    await websocket.send_json({"type": "error", "payload": {
+                        "code": "identity_mismatch",
+                        "message": "Action rejected — this room belongs to another player.",
+                    }})
+                    continue
 
             if event_type == "player_ready":
                 session = get_room(room_code)
@@ -118,6 +153,7 @@ async def handle_game_socket(room_code: str, websocket: WebSocket) -> None:
                 while answer_submissions and answer_submissions[0] <= now - ANSWER_RATE_WINDOW_SECONDS:
                     answer_submissions.popleft()
                 if len(answer_submissions) >= ANSWER_RATE_LIMIT:
+                    audit(log, "ws.rate_limited", room=room_code, ip=client_ip, user_id=ws_user_id)
                     await websocket.send_json({"type": "answer_result", "payload": {"correct": False, "error": "rate_limited"}})
                     continue
                 answer_submissions.append(now)
@@ -130,9 +166,9 @@ async def handle_game_socket(room_code: str, websocket: WebSocket) -> None:
                 await websocket.send_json({"type": "answer_result", "payload": result})
                 await broadcast(room_code, {"type": "score_update", "payload": {"players": result["players"]}})
     except WebSocketDisconnect:
-        print(f"[ws] disconnect room={room_code} client={websocket.client}")
+        audit(log, "ws.disconnect", room=room_code, ip=client_ip, user_id=ws_user_id)
     except Exception as exc:
-        print(f"[ws] error room={room_code}: {exc}")
+        audit(log, "ws.error", room=room_code, ip=client_ip, user_id=ws_user_id, error=str(exc))
         raise
     finally:
         ROOM_CONNECTIONS[room_code] = [socket for socket in ROOM_CONNECTIONS.get(room_code, []) if socket != websocket]

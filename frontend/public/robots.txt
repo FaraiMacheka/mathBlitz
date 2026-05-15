@@ -1,0 +1,7 @@
+User-agent: *
+Allow: /
+Disallow: /game/
+Disallow: /results/
+Disallow: /play
+
+Sitemap: https://mathblitz.dev/sitemap.xml

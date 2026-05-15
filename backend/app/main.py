@@ -1,3 +1,4 @@
+import logging
 from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
 from hmac import compare_digest
@@ -7,19 +8,36 @@ from fastapi import FastAPI, Form, HTTPException, Request, WebSocket, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.openapi.docs import get_swagger_ui_html
 from fastapi.openapi.utils import get_openapi
-from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from jose import JWTError, jwt
+from sqlalchemy import text
 
 from app.config import get_settings
+from app.database import AsyncSessionLocal
+from app.logging_config import configure_logging
 from app.routers import auth, game, leaderboard, profile
 from app.services.db_seed import create_tables, seed_database
 from app.websocket.events import handle_game_socket
+
+configure_logging()
+log = logging.getLogger("app.main")
 
 settings = get_settings()
 DOCS_COOKIE_NAME = "mathblitz_docs_session"
 DOCS_LOGIN_PATH = "/docs/login"
 DOCS_HOME_PATH = "/docs"
 OPENAPI_PATH = "/openapi.json"
+
+
+def _validate_cors_origins() -> list[str]:
+    origins = settings.cors_origin_list
+    if "*" in origins:
+        if settings.is_production:
+            raise RuntimeError("CORS_ORIGINS cannot include '*' when APP_ENV is production")
+        log.warning("cors.wildcard_allowed_in_dev", extra={"audit": {"event": "cors.wildcard_allowed_in_dev"}})
+    if settings.is_production and not origins:
+        raise RuntimeError("CORS_ORIGINS must list at least one origin in production")
+    return origins
 
 
 @asynccontextmanager
@@ -37,7 +55,7 @@ app = FastAPI(title=settings.app_name, docs_url=None, redoc_url=None, openapi_ur
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=settings.cors_origin_list,
+    allow_origins=_validate_cors_origins(),
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -185,6 +203,28 @@ app.include_router(profile.router, prefix=settings.api_prefix)
 @app.get("/health")
 async def healthcheck() -> dict[str, str]:
     return {"status": "ok"}
+
+
+@app.get(f"{settings.api_prefix}/health")
+async def deep_healthcheck() -> dict:
+    db_status = "ok"
+    db_error: str | None = None
+    try:
+        async with AsyncSessionLocal() as session:
+            await session.execute(text("SELECT 1"))
+    except Exception as exc:
+        db_status = "down"
+        db_error = str(exc)
+    body: dict = {
+        "status": "ok" if db_status == "ok" else "degraded",
+        "env": settings.app_env,
+        "version": "1.0.0",
+        "db": db_status,
+    }
+    if db_error:
+        body["db_error"] = db_error
+    status_code = status.HTTP_200_OK if db_status == "ok" else status.HTTP_503_SERVICE_UNAVAILABLE
+    return JSONResponse(content=body, status_code=status_code)
 
 
 @app.get(DOCS_LOGIN_PATH, response_class=HTMLResponse)

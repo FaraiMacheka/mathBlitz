@@ -74,7 +74,7 @@ export default function GamePage() {
   const [selectedDifficulty, setSelectedDifficulty] = useState("medium");
   const [selectedOperation, setSelectedOperation] = useState("mixed");
   const [creatingRound, setCreatingRound] = useState(false);
-  const autoStartedRef = useRef(false);
+  const [pendingStart, setPendingStart] = useState(false);
   const bootstrappedRef = useRef(false);
   const offlineAnswerRef = useRef(null);
   const offlineQuestionNumRef = useRef(0);
@@ -97,14 +97,23 @@ export default function GamePage() {
     setCreatingRound(true);
     setResult(null);
     try {
+      const activeRoom = roomCode || roomCodeState;
+      // If we're already sitting in a fresh lobby with a live socket, just kick off the timer.
+      if (activeRoom && statusValue === "lobby" && isConnected) {
+        setStatus("Starting match...");
+        send("player_ready");
+        return;
+      }
+      // Otherwise spin up a new room with the current settings and queue the start for after connect.
       const session = await createGame({ mode: "multiplayer", operation: selectedOperation, difficulty: selectedDifficulty });
+      setPendingStart(true);
       navigate(`/game/${session.room_code}`, { replace: true });
     } catch (error) {
       setStatus(`Unable to start configured round: ${error.message}`);
     } finally {
       setCreatingRound(false);
     }
-  }, [navigate, selectedDifficulty, selectedOperation]);
+  }, [isConnected, navigate, roomCode, roomCodeState, selectedDifficulty, selectedOperation, send, statusValue]);
 
   useEffect(() => {
     let ignore = false;
@@ -148,7 +157,6 @@ export default function GamePage() {
       }
     }
 
-    autoStartedRef.current = false;
     setOfflineMode(false);
     bootstrapRoom();
     return () => {
@@ -221,25 +229,35 @@ export default function GamePage() {
     [navigate, setQuestion, setSession, tickTimer, updateScores]
   );
 
-  const { send, isConnected, socketUrl, socketError } = useWebSocket(roomCode || roomCodeState, token, onMessage);
+  const { send, isConnected, socketUrl, socketError, reconnectAttempt } = useWebSocket(roomCode || roomCodeState, token, onMessage);
 
+  // The timer is user-initiated: when the player clicks "Start New Round" we either
+  //  (a) the socket is already live in this room — `startConfiguredRound` sends `player_ready` directly, OR
+  //  (b) the player just spun up a new room — flag `pendingStart` and fire `player_ready` here once connected.
   useEffect(() => {
     const activeRoom = roomCode || roomCodeState;
-    if (!activeRoom || autoStartedRef.current || statusValue !== "lobby" || !isConnected || offlineMode) {
+    if (!pendingStart || !activeRoom || statusValue !== "lobby" || !isConnected) {
       return;
     }
-
-    autoStartedRef.current = true;
+    setPendingStart(false);
     setStatus("Starting match...");
     send("player_ready");
-  }, [isConnected, offlineMode, roomCode, roomCodeState, send, statusValue]);
+  }, [isConnected, pendingStart, roomCode, roomCodeState, send, statusValue]);
 
   useEffect(() => {
-    if (isConnected || offlineMode || statusValue === "active") {
+    if (isConnected && statusValue === "lobby" && !pendingStart && !offlineMode) {
+      setStatus("Ready when you are — click Start New Round to begin.");
+    }
+  }, [isConnected, offlineMode, pendingStart, statusValue]);
+
+  useEffect(() => {
+    // Offline fallback: only if the player asked to start, the socket can't connect, and we're not already active.
+    if (!pendingStart || isConnected || offlineMode || statusValue === "active") {
       return;
     }
 
     const timer = window.setTimeout(() => {
+      setPendingStart(false);
       setOfflineMode(true);
       setSession({ status: "active", countdown: null, secondsRemaining: 60, myScore: 0, myStreak: 0, myMultiplier: 1 });
       offlineQuestionNumRef.current = 0;
@@ -250,7 +268,7 @@ export default function GamePage() {
     }, 2000);
 
     return () => window.clearTimeout(timer);
-  }, [isConnected, nextOfflineQuestion, offlineMode, setSession, statusValue]);
+  }, [isConnected, nextOfflineQuestion, offlineMode, pendingStart, setSession, statusValue]);
 
   useEffect(() => {
     if (!offlineMode || statusValue !== "active") {
@@ -389,15 +407,26 @@ export default function GamePage() {
                 <option value="extreme">Extreme</option>
               </select>
             </label>
-            <button className="button" type="button" onClick={startConfiguredRound} disabled={creatingRound}>
-              {creatingRound ? "Starting..." : "Start New Round"}
+            <button
+              className="button"
+              type="button"
+              onClick={startConfiguredRound}
+              disabled={creatingRound || statusValue === "countdown" || statusValue === "active"}
+            >
+              {creatingRound
+                ? "Starting..."
+                : statusValue === "countdown" || statusValue === "active"
+                  ? "Round In Progress"
+                  : "Start New Round"}
             </button>
           </div>
           <p className="muted">{status}</p>
           <p className="muted">Player: {user?.username || "Guest"}{isGuest ? " (guest)" : ""}</p>
           <p className="muted">Session: {sessionId || "pending"}</p>
           <p className="muted">Mode: {offlineMode ? "local practice" : "live multiplayer"}</p>
-          <p className="muted">Socket: {isConnected ? "connected" : "connecting"}</p>
+          <p className="muted">
+            Socket: {isConnected ? "connected" : reconnectAttempt > 0 ? `reconnecting (attempt ${reconnectAttempt})` : "connecting"}
+          </p>
           <p className="muted socket-url">WS URL: {socketUrl || "waiting for room"}</p>
           {socketError ? <p className="muted">WS Error: {socketError}</p> : null}
           {countdown ? <p className="countdown">{countdown}</p> : null}
